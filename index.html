@@ -6,60 +6,94 @@
 <title>BNF 현장</title>
 <meta name="theme-color" content="#1f2937">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--t:#111827;--t2:#6b7280;--line:#e5e7eb;--ac:#2563eb;--ok:#15803d;--okb:#dcfce7;--warn:#b45309;--warnb:#fef3c7;--bad:#b91c1c;--badb:#fee2e2}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--t:#f3f4f6;--t2:#9ca3af;--line:#2b2f36;--ac:#60a5fa;--ok:#4ade80;--okb:#14321f;--warn:#fbbf24;--warnb:#3a2c0b;--bad:#f87171;--badb:#3b1414}}
+:root{--bg:#f4f5f7;--card:#fff;--t:#111827;--t2:#6b7280;--line:#e5e7eb;--ac:#2563eb;--ok:#15803d;--okb:#dcfce7;--warn:#b45309;--warnb:#fef3c7;--bad:#b91c1c;--badb:#fee2e2;
+  --red:#d32f2f;--blue:#1976d2;--redT:#fff2f2;--blueT:#f0f5ff;--grpT:#f7f8fa;--wonT:#e3f3e6;--o6T:#fdf3d0;--mvT:#edf4ff;--houseT:#fff3e0;--newT:#fff8e1;--mineT:#fff0f0;--brown:#6d4c41}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--t:#f3f4f6;--t2:#9ca3af;--line:#2b2f36;--ac:#60a5fa;--ok:#4ade80;--okb:#14321f;--warn:#fbbf24;--warnb:#3a2c0b;--bad:#f87171;--badb:#3b1414;
+  --red:#f87171;--blue:#60a5fa;--redT:#2a1616;--blueT:#162033;--grpT:#20242b;--wonT:#15291a;--o6T:#2f2810;--mvT:#162033;--houseT:#2e2414;--newT:#2e2914;--mineT:#2a1616;--brown:#d7b29d}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--t);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding-bottom:70px}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:8px}
-header h1{font-size:17px;margin:0;flex:1}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{padding:12px 16px;max-width:680px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .row{display:flex;align-items:center;gap:8px}
+.row>button{white-space:nowrap;flex:none}
 .mut{color:var(--t2);font-size:13px}
+.sm{font-size:12px}
 .big{font-size:17px;font-weight:600}
 button,select,input{font:inherit;color:var(--t)}
 button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px}
+button:disabled{opacity:.45}
 button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 button.dan{color:var(--bad)}
+button.lnk{border:0;background:none;color:var(--ac);padding:4px 8px;min-height:32px}
 input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px}
+input[type=checkbox]{width:auto;min-height:0}
 label{display:block;font-size:13px;color:var(--t2);margin:10px 0 4px}
+label.ck{display:flex;align-items:center;gap:6px;margin:6px 0;color:var(--t);font-size:14px}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--t2)}
 .pill.ok{background:var(--okb);color:var(--ok)}.pill.w{background:var(--warnb);color:var(--warn)}
-.dates{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
-.dates button{white-space:nowrap;padding:6px 10px;min-height:36px;font-size:14px}
-.dates button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;border-radius:0;background:none;font-size:13px;color:var(--t2)}
+.pill.s50{background:var(--okb);color:var(--ok)}.pill.s30{background:var(--blueT);color:var(--blue)}
+.dates,.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.dates button,.chips button{white-space:nowrap;padding:6px 10px;min-height:36px;font-size:14px}
+.dates button.on,.chips button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;border-radius:0;background:none;font-size:12px;color:var(--t2);padding:10px 2px;min-width:0}
 nav button.on{color:var(--ac);font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
 .err{color:var(--bad);font-size:14px;margin-top:8px}
-.toast{position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;z-index:9}
+.toast{position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;z-index:30}
 .pill.hold{background:#fde2e2;color:#c62828;font-weight:600}
+.holdT{color:#c62828;font-weight:700}
 .mall{font-size:13px;font-weight:600;color:#2563eb;background:#e8effd;border-radius:6px;padding:1px 6px;vertical-align:middle}
+.c-red{color:var(--red)}.c-blue{color:var(--blue)}.c-brown{color:var(--brown)}
+.bg-red{background:var(--redT)}.bg-blue{background:var(--blueT)}.bg-grp{background:var(--grpT)}.bg-won{background:var(--wonT)}.bg-o6{background:var(--o6T)}
+.sc{padding:9px 12px;margin-bottom:6px;cursor:pointer}
+.sc .tt{font-size:15px}
+.sc.al .tt{font-weight:700}
+details.card{padding:0}
+details.card>summary{list-style:none;padding:10px 12px;cursor:pointer}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:'⌄';float:right;color:var(--t2)}
+details.card[open]>summary::after{content:'⌃'}
+details .inner{padding:0 8px 8px}
+details .inner .card{margin-bottom:4px}
+.gh{font-weight:700;font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--card);width:100%;max-width:680px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+.sh h3{margin:0 0 4px;font-size:16px}
+.kv{display:flex;gap:8px;padding:4px 0;font-size:14px}.kv>span:first-child{width:78px;flex:none;color:var(--t2);font-size:13px}
+.kv.st>span:last-child{font-size:17px;font-weight:700}
+.two{display:flex;gap:10px}.two>div{flex:1}
+.acts{display:flex;gap:8px;margin-top:12px}.acts button{flex:1}
+.legend{font-size:11px;text-align:center}
+hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+.badge{display:inline-block;min-width:34px;text-align:center;border-radius:10px;padding:3px 6px;font-size:13px;font-weight:700;background:var(--blueT);color:#3949ab}
+.badge.none{background:var(--line);color:var(--t2);font-size:11px}
+.circ{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;color:#fff;font-weight:700;flex:none}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.sw{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:14px}
+.sw input{width:22px;height:22px;flex:none;margin-top:2px}
 </style>
 </head>
 <body>
 <header><h1 id="ttl">BNF 현장</h1><span id="who" class="mut"></span></header>
 <main id="app"><p class="mut">불러오는 중…</p></main>
-<nav id="nav" hidden>
-  <button data-t="in">입고</button>
-  <button data-t="req">내 요청</button>
-  <button data-t="stock">재고</button>
-  <button data-t="out" class="on">출고</button>
-  <button data-t="set">설정</button>
-</nav>
+<nav id="nav" hidden></nav>
 <script>
 // 앱95 · 11/30 사용자 "웹으로 기능 그대로 구현" — 안드로이드 앱과 같은 수파베이스 함수(mobile_*)를 그대로 부른다 → 앱·웹 자동 연동.
-// 1단계: 출고 목록 · 품목 · 사진 · 출고완료(한 건/묶음) · 작업장 · 되돌리기 · QR 링크(?s=&w=&no=) 바로 열기.
+// 11/30 2단계 "앱에 있는 기능들 다 가져와야해" — 앱 0.2.46 탭 전부(입고존·이사존·내 요청·재고·출고·실사·한도·QPS·설정) 옮김.
 const DEF_URL = 'https://tysrlmjbnkyswqjtfeuc.supabase.co';
 const DEF_KEY = 'sb_publishable_M0VJfb7yr_xnBNchZlDDvA_g41fS2IP';   // 공개용(publishable) 키 · 11/30 사용자 제공 — 첫 화면은 아이디·PIN 만
 const LS = {g(k, d=''){try{return localStorage.getItem('bnf_'+k) ?? d}catch(e){return d}}, s(k, v){try{localStorage.setItem('bnf_'+k, v)}catch(e){}}};
 const S = {url: LS.g('url', DEF_URL), key: LS.g('key', DEF_KEY) || DEF_KEY, user: LS.g('user'), pin: LS.g('pin'),
-           shipper: LS.g('shipper', 'manyo'), date: '', tab: 'out', shippers: [], name: LS.g('name')};
+           shipper: LS.g('shipper', 'manyo'), date: '', tab: LS.g('last_tab', 'out'), shippers: [], name: LS.g('name'),
+           role: LS.g('role', 'worker'), whScope: '', whLocked: false, shipperSwitch: false,
+           warehouse: LS.g('warehouse', 'main'), house: LS.g('house_mode') === '1', inspZone: ''};
 const Q = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -75,6 +109,72 @@ async function rpc(fn, body){
   if(j && j.ok === false) throw new Error(j.error || '실패');
   return j;
 }
+
+// ── 공용 계산 (앱 _i · q3 · buTag · allocColor · normLoc …) ──
+const I = v => { const x = parseInt(v, 10); return isNaN(x) ? 0 : x; };
+const n = v => (+v || 0).toLocaleString();
+const curSh = () => S.shippers.find(x => x.key === S.shipper) || {};
+const F = () => { const x = curSh(); return {
+  multiWh: String(x.f_multi_wh ?? 1) !== '0', insp: String(x.f_inspect ?? 0) === '1', qps: String(x.f_qps ?? 1) !== '0',
+  itemsWms: String(x.f_items ?? 'own') === 'wms', outCheck: String(x.f_out_check ?? 0) === '1',
+  onBu: x.on_bu || '', offBu: x.off_bu || '', inZone: x.inbound_zone || '00-00-00-00'}; };
+const noWonsam = () => !F().multiWh;
+const shName = () => curSh().name || S.shipper;
+const outCheck = () => F().outCheck;
+const isAdmin = () => S.role === 'admin';
+function q3(qty, upb){ const q = I(qty), u = I(upb); if(u <= 1) return `${q}개`; const b = Math.floor(q/u), e = q%u;
+  if(b <= 0) return `${e}낱 · 총 ${q}`; return `${b}박스${e>0?`+${e}낱`:''} · 총 ${q}`; }
+function unitTxt(qty, box, upb){ const q = I(qty), b = I(box), u = I(upb); if(u <= 1) return `${q}개 (낱개)`; return `${b}박스 + ${q-b*u}개`; }
+const buTag = bu => String(bu) === F().onBu ? '온)' : '오프)';
+const allocCls = (wait, avail) => I(wait) <= 0 ? '' : (I(avail) <= 0 ? 'c-red' : 'c-blue');
+function normLoc(s){ const t = String(s||'').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(t.length === 8) return `${t.slice(0,2)}-${t.slice(2,4)}-${t.slice(4,6)}-${t.slice(6,8)}`; return String(s||'').trim().toUpperCase(); }
+const locFilled = s => /^[A-Z0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(normLoc(s));
+const locIsWonsam = l => /^[A-Z]{2}-/.test(l) && !l.startsWith('Q') && !l.startsWith('BP');
+function locInScope(l){ if(noWonsam()) return true; if(S.whScope === '원삼') return locIsWonsam(l); if(S.whScope === '용인') return !locIsWonsam(l); return true; }
+function destWarehouseErr(d){ const w = /^[A-Z]{2}-/.test(d) && !d.startsWith('Q') && !d.startsWith('BP');
+  if(noWonsam()) return w ? '마녀공장 칸이 아닙니다 — 두 글자 구역(AA~ZZ)은 목적지로 쓸 수 없습니다' : null;
+  if(S.warehouse === 'wonsam'){ if(!w) return '원삼창고 모드 — 원삼 구역(AA~ZZ) 칸만 목적지로 쓸 수 있습니다'; }
+  else if(w) return '원삼 구역 칸입니다 — 설정에서 창고를 원삼창고로 바꾼 뒤 진행하세요';
+  return null; }
+// ★1119 서버 mobile_loc_check — WMS 에 없는 칸이면 보내기 전에 막는다(읽기 전용)
+async function locMissing(loc){ try { const j = await rpc('mobile_loc_check', {p_loc: loc}); return j.exists === false; } catch(e){ return false; } }
+function pltTxt(qty, pq){ const q = I(qty), p = I(pq); if(p <= 0) return `${q}개`; const v = q/p;
+  return `${Math.abs(v-Math.round(v)) < 0.005 ? Math.round(v) : v.toFixed(1)}PLT`; }
+function pltSum(rows){ let t = 0, u = 0; rows.forEach(r => { const p = I(r.pallet_qty); if(p <= 0) u++; else t += I(r.qty)/p; });
+  return `${Math.abs(t-Math.round(t)) < 0.005 ? Math.round(t) : t.toFixed(1)}PLT${u>0?` (+환산불가 ${u}품목)`:''}`; }
+function dayTag(c){ const s = String(c||''); if(s.length < 10) return ''; const d = s.slice(0,10); if(d === today()) return '';
+  return `${+d.slice(5,7)}/${+d.slice(8,10)} `; }
+// 앱 holdTag/plainName 과 같음 — 상품명 끝 '🔒상태'를 떼어 빨간 표시로
+const holdTag = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); if(i < 0) return null; return t.slice(i + 2).trim() || '보류'; };
+const plainName = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); return i < 0 ? t : t.slice(0, i).trimEnd(); };
+const holdPill = r => holdTag(r) ? ` <span class="pill hold">🔒${esc(holdTag(r))}</span>` : '';
+const mallShort = m => String(m||'').replace(/주식회사|\(주\)|㈜/g,'').trim();
+const boxTxt = (q, u) => { const b = Math.floor(q/u), e = q%u; return b ? `${b}박스${e?`+${e}`:''}` : `낱개 ${e}`; };
+const newBatch = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// ── 아래에서 올라오는 시트 (앱 showModalBottomSheet) ──
+function openSheet(html){
+  closeSheet();
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov';
+  ov.innerHTML = `<div class="sh">${html}</div>`;
+  ov.onclick = e => { if(e.target === ov) closeSheet(); };
+  document.body.appendChild(ov);
+  return ov.querySelector('.sh');
+}
+function closeSheet(){ const o = $('#ov'); if(o) o.remove(); }
+// 박스/낱개 두 칸(입수 있으면) 또는 총수량 한 칸 — 이동·실사·한도 공용
+function qtyInputs(unit, label, init){
+  if(unit > 1) return `<div class="two"><div><label>박스 수 <span class="sm">(입수 ${unit}개/박스)</span></label><input id="qb" inputmode="numeric" value="${init!=null?Math.floor(init/unit):''}"></div>
+    <div><label>낱개 <span class="sm">(박스 외 낱개 수)</span></label><input id="qe" inputmode="numeric" value="${init!=null?init%unit:''}"></div></div><div class="mut" id="qsum"></div>`;
+  return `<label>${esc(label)}</label><input id="qt" inputmode="numeric" value="${init!=null?init:''}">`;
+}
+function qtyRead(unit){
+  if(unit <= 1){ const t = ($('#qt').value||'').trim(); if(!/^\d+$/.test(t)) return null; return +t; }
+  const bt = $('#qb').value.trim(), et = $('#qe').value.trim(); if(!bt && !et) return null;
+  if(!/^\d*$/.test(bt) || !/^\d*$/.test(et)) return null; return (+bt||0)*unit + (+et||0);
+}
+function qtySet(unit, q){ if(unit > 1){ $('#qb').value = Math.floor(q/unit); $('#qe').value = q%unit; } else $('#qt').value = q; }
 
 function viewSetup(msg=''){
   $('#nav').hidden = true;
@@ -98,55 +198,89 @@ function viewSetup(msg=''){
 async function login(){
   const j = await rpc('mobile_login', {});
   ['url','key','user','pin'].forEach(k => LS.s(k, S[k]));
-  S.name = j.display_name; LS.s('name', S.name);
+  // 앱 applyAccount — 이름·역할·창고 권한·화주 전환 권한
+  S.name = j.display_name || S.user; LS.s('name', S.name);
+  S.role = j.role || 'worker'; LS.s('role', S.role);
+  S.whScope = j.warehouse || ''; S.whLocked = !!S.whScope;
+  if(S.whScope === '원삼') S.warehouse = 'wonsam';
+  if(S.whScope === '용인') S.warehouse = 'main';
+  S.shipperSwitch = j.shipper_switch === true;
   const sh = await rpc('mobile_shippers', {});
   S.shippers = sh.rows || [];
-  if(!S.shippers.find(x => x.key === S.shipper) && S.shippers[0]) S.shipper = S.shippers[0].key;
+  if(!S.shippers.find(x => x.key === S.shipper) && S.shippers[0]) { S.shipper = S.shippers[0].key; LS.s('shipper', S.shipper); }
   $('#who').textContent = S.name;
+  renderNav();
   $('#nav').hidden = false;
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
   go(S.tab);
 }
 
-function go(t){
-  S.tab = t;
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  ({out: viewOut, stock: viewStock, set: viewSet, in: viewIn, req: viewReq})[t]();
+// 탭 = 앱 HomeShell 과 같은 조건 (실사=관리자 · 한도=관리자+Q칸 마스터 화주 · 이사 모드면 입고존→이사존)
+function tabs(){
+  return [
+    S.house ? {k:'in', l:'이사존', f:viewHouse} : {k:'in', l:'입고존', f:viewIn},
+    {k:'req', l:'내 요청', f:viewReq},
+    {k:'stock', l:'재고', f:() => viewStock(false)},
+    {k:'out', l:'출고', f:viewOut},
+    ...(isAdmin() ? [{k:'adjust', l:'실사', f:() => viewStock(true)}] : []),
+    ...(isAdmin() && F().qps ? [{k:'limit', l:'한도', f:viewLimit}] : []),
+    {k:'qps', l:'QPS', f:viewQps},
+    {k:'set', l:'설정', f:viewSet},
+  ];
 }
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+function renderNav(){
+  $('#nav').innerHTML = tabs().map(t => `<button data-t="${t.k}">${t.l}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.t));
+}
+function go(t){
+  closeSheet(); clearInterval(S.reqTimer);
+  const ts = tabs(); const tab = ts.find(x => x.k === t) || ts[0];   // 지금 화주에 없는 탭이면 첫 탭
+  S.tab = tab.k; LS.s('last_tab', tab.k);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab.k));
+  window.scrollTo(0, 0);
+  tab.f();
+}
 
-const shName = () => (S.shippers.find(x => x.key === S.shipper) || {}).name || S.shipper;
-const outCheck = () => ((S.shippers.find(x => x.key === S.shipper) || {}).f_out_check | 0) === 1;
-
+// ════════════ 출고 ════════════
+const stChip = st => `<span class="pill ${st==='50'?'s50':st==='30'?'s30':''}">${esc(({'10':'10 등록','20':'20 할당','30':'30 출고지시','50':'50 출고확정'})[st] || st)}</span>`;
+const mailTxt = m => ({'대기':'메일 보낼 예정','보내는중':'메일 보내는 중','보냄':'메일 보냄','실패':'메일 실패(관리자 확인)'})[m] || '';
 async function viewOut(){
   $('#ttl').textContent = `출고 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   let j;
   try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if(S.tab !== 'out') return;
   S.date = j.date; S.photoMax = j.photo_max || 30;
-  const dates = (j.dates || []).map(d => `<button data-d="${d.out_date}" class="${d.out_date===j.date?'on':''}">${d.out_date.slice(5)} · ${d.n}</button>`).join('');
+  const rows = j.rows || [];
+  const dates = (j.dates || []).map(d => `<button data-d="${d.out_date}" class="${d.out_date===j.date?'on':''}">${d.out_date.slice(5)} · ${d.n}건${I(d.b2c_n)>0?` (+B2C ${I(d.b2c_n)})`:''}</button>`).join('');
   const groups = {}; const singles = [];
-  (j.rows || []).forEach(r => r.grp ? (groups[r.grp] = groups[r.grp] || []).push(r) : singles.push(r));
-  const st = r => r.done ? `<span class="pill ok">완료 ${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
-              : r.work ? `<span class="pill w">작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">미완료</span>`;
-  let h = `<div class="dates">${dates}</div>`;
-  if(j.b2c && j.b2c.n) h += `<div class="card mut">B2C 개인주문 ${j.b2c.n}건 · ${j.b2c.qty}EA</div>`;
+  rows.forEach(r => r.grp ? (groups[r.grp] = groups[r.grp] || []).push(r) : singles.push(r));
+  const st = r => r.done ? `<span class="pill ok">✅ 완료 ${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
+              : r.work ? `<span class="pill w">🛠 작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">⬜ 미완료</span>`;
+  const tot = rows.reduce((a,r)=>a+I(r.qty),0), plt = rows.reduce((a,r)=>a+I(r.plt),0);
+  const doneN = rows.filter(r => r.done).length, workN = rows.filter(r => !r.done && r.work).length;
+  let h = `<div class="dates">${dates}</div>
+    <div class="row"><b style="flex:1">${esc(j.date)} · ${rows.length}건 · ${n(tot)}개${plt>0?` · ${plt}파렛트`:''}${outCheck()&&rows.length?` · 완료 ${doneN}/${rows.length}`:''}${outCheck()&&workN?` · 작업장 ${workN}`:''}</b><button class="lnk" id="rf">새로고침</button></div>
+    ${I(j.b2c&&j.b2c.n)>0?`<div class="mut">B2C(개인) ${I(j.b2c.n)}건 · ${n(j.b2c.qty)}개</div>`:''}
+    ${j.updated_at?`<div class="mut sm" style="margin-bottom:8px">기준 ${esc(String(j.updated_at).replace('T',' '))}</div>`:''}`;
   Object.entries(groups).forEach(([g, rs]) => {
-    const done = rs.filter(r => r.done).length;
+    const done = rs.filter(r => r.done).length, wk = rs.filter(r => !r.done && r.work).length;
     h += `<div class="card" data-g="${esc(g)}"><div class="row"><div style="flex:1"><div class="big">${esc(g)} ${rs.length}건</div>
-      <div class="mut">${rs.reduce((a,r)=>a+(+r.qty||0),0).toLocaleString()}EA · 완료 ${done}/${rs.length}</div></div><span>›</span></div></div>`;
+      <div class="mut">${n(rs.reduce((a,r)=>a+I(r.qty),0))}개${outCheck()?` · ${done===rs.length?'✅ 완료':done?`일부 완료 ${done}/${rs.length}`:'⬜ 미완료'}${wk?` · 🛠 작업장 ${wk}`:''}`:''}</div>
+      <div class="mut sm">${esc(rs.map(r => r.receiver).join(' · '))}</div></div><span>›</span></div></div>`;
   });
   singles.forEach(r => {
     h += `<div class="card" data-no="${esc(r.outbound_no)}" data-w="${esc(r.wms_date)}"><div class="row"><div style="flex:1">
-      <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목${r.plt?` · ${r.plt}PLT`:''}${r.wms_date!==j.date?` · WMS ${r.wms_date.slice(5)}`:''}</div>
-      <div style="margin-top:4px">${st(r)}</div></div><span>›</span></div></div>`;
+      <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(r.outbound_no)} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==j.date?` · <b style="color:var(--warn)">🗓 ${esc(r.wms_date.slice(5))}에서 변경</b>`:''}</div>
+      <div style="margin-top:4px">${outCheck()?st(r)+' ':''}${stChip(String(r.state||''))}</div></div><span>›</span></div></div>`;
   });
-  if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜 출고가 없습니다.</p>';
+  if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜에 거래처(B2B) 출고가 없습니다.<br>위 날짜에서 다른 날을 골라보세요.</p>';
   $('#app').innerHTML = h;
+  $('#rf').onclick = viewOut;
   $('#app').querySelectorAll('.dates button').forEach(b => b.onclick = () => { S.date = b.dataset.d; viewOut(); });
   $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no));
-  $('#app').querySelectorAll('[data-g]').forEach(c => c.onclick = () => openGroup(groups[c.dataset.g], c.dataset.g));
+  $('#app').querySelectorAll('[data-g]').forEach(c => c.onclick = () => openGroup(c.dataset.g));
   if(S.lastNo){ const c = $('#app').querySelector(`[data-no="${S.lastNo}"]`); if(c){ c.scrollIntoView({block:'center'}); c.style.outline = '2px solid #2563eb'; } S.lastNo = null; }
 }
 
@@ -161,25 +295,26 @@ function shrink(file){
     img.src = URL.createObjectURL(file);
   });
 }
-const mallShort = m => String(m||'').replace(/주식회사|\(주\)|㈜/g,'').trim();
-const boxTxt = (q, u) => { const b = Math.floor(q/u), e = q%u; return b ? `${b}박스${e?`+${e}`:''}` : `낱개 ${e}`; };
-const newBatch = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-
 function photoBox(){
   return `<label>사진(출고 사진 · 최대 ${S.photoMax || 30}장)</label>
-    <input type="file" id="ph" accept="image/*" multiple capture="environment">
+    <input type="file" id="ph" accept="image/*" multiple>
     <div class="thumbs" id="th"></div>`;
 }
 function bindPhotos(arr){
-  $('#ph').onchange = e => { [...e.target.files].forEach(f => arr.push(f));
-    $('#th').innerHTML = arr.map(f => `<img src="${URL.createObjectURL(f)}">`).join(''); };
+  const draw = () => { $('#th').innerHTML = arr.map((f, i) => `<span style="position:relative"><img src="${URL.createObjectURL(f)}"><b data-x="${i}" style="position:absolute;right:0;top:0;background:#0008;color:#fff;padding:0 5px;cursor:pointer">×</b></span>`).join('');
+    $('#th').querySelectorAll('[data-x]').forEach(x => x.onclick = () => { arr.splice(+x.dataset.x, 1); draw(); }); };
+  $('#ph').onchange = e => { const max = S.photoMax || 30; [...e.target.files].forEach(f => { if(arr.length < max) arr.push(f); });
+    if(arr.length >= max) toast(`사진은 ${max}장까지입니다`); e.target.value = ''; draw(); };
 }
-async function sendPhotos(arr, batch, w, no, btn){
-  for(let i = 0; i < arr.length; i++){
+async function sendPhotos(arr, batch, w, no, btn, sent){
+  for(let i = sent.n || 0; i < arr.length; i++){
     btn.textContent = `사진 올리는 중 ${i+1}/${arr.length}`;
     await rpc('mobile_ob_photo', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch, p_b64: await shrink(arr[i])});
+    sent.n = i + 1;   // 끊기면 같은 묶음으로 남은 것만 다시
   }
 }
+const itemRows = rows => rows.map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plainName(x) || x.item_code)}${holdPill(x)}<div class="mut">${esc(x.item_code)}${String(x.lot)==='*'?'':` · ${esc(x.lot)}`}</div></td>
+       <td style="text-align:right">${n(x.qty)}${x.unit_per_box?`<div class="mut">${boxTxt(+x.qty, x.unit_per_box)}</div>`:''}</td></tr>`).join('');
 
 async function openOrder(d, w, no, fromQR=false){
   $('#ttl').textContent = `출고 ${no}`;
@@ -191,155 +326,601 @@ async function openOrder(d, w, no, fromQR=false){
     S.photoMax = list.photo_max || 30;
     const r = (list.rows || []).find(x => x.outbound_no === no && x.wms_date === w);
     if(!r) throw new Error('목록에 없는 오더입니다 — 날짜가 바뀌었거나 이미 정리된 건입니다');
-    const rows = (it.rows || []).map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plainName(x) || x.item_code)}${holdPill(x)}<div class="mut">${esc(x.item_code)} · ${esc(x.lot)}</div></td>
-       <td style="text-align:right">${(+x.qty).toLocaleString()}${x.unit_per_box?`<div class="mut">${boxTxt(+x.qty, x.unit_per_box)}</div>`:''}</td></tr>`).join('');
     let act = '';
     if(!outCheck()) act = '<p class="mut">이 화주는 출고 체크를 쓰지 않습니다.</p>';
-    else if(r.done || r.work){
-      const x = r.done || r.work;
-      act = `<p>${r.done?'출고완료':'작업장'} · ${esc(x.by)} ${esc(x.at)}${r.done&&r.done.photos?` · 사진 ${r.done.photos}장 · 메일 ${esc(r.done.mail)}`:''}</p>
+    else if(r.done){
+      const x = r.done, mt = mailTxt(x.mail);
+      act = `<p class="c-ok" style="color:var(--ok);font-weight:600">✅ 출고완료 · ${esc(x.by)} · ${esc(x.at)}${I(x.photos)?` · 사진 ${I(x.photos)}장`:''}${mt?` · ${mt}`:''}</p>
              <button class="dan" id="undo">되돌리기</button>`;
-    } else act = `${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button><button id="work">작업장</button></div><div class="err" id="er"></div>`;
+    } else act = `${r.work?`<div class="row"><span class="c-brown" style="flex:1;font-weight:600">🛠 작업장 · ${esc(r.work.by)} · ${esc(r.work.at)} (출고 아님)</span><button class="lnk" id="undoW">되돌리기</button></div>`:''}
+      ${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button>${r.work?'':'<button id="work">작업장으로 감 · 출고 아님</button>'}</div><div class="err" id="er"></div>`;
     $('#app').innerHTML = `<button id="back">‹ 목록</button>
       <div class="card" id="hd" style="margin-top:10px;cursor:pointer"><div class="row"><div style="flex:1"><div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div>
-      <div class="mut">${esc(no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목 · 로케 ${r.locs_n}${r.plt?` · ${r.plt}PLT`:''}</div></div><span>⌃</span></div></div>
-      <div class="card">${act}</div><div class="card"><table>${rows}</table></div>`;
+      <div class="mut">${esc(no)} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==d?` · 🗓 ${esc(r.wms_date.slice(5))}에서 변경`:''}</div>
+      <div style="margin-top:4px">${stChip(String(r.state||''))}</div></div><span>⌃</span></div></div>
+      <div class="card">${act}</div><div class="card"><table>${itemRows(it.rows || [])}</table></div>`;
     $('#back').onclick = $('#hd').onclick = () => { history.replaceState(null, '', location.pathname); S.lastNo = no; go('out'); };
-    const ph = [];
+    const ph = [], sent = {n:0}; let batch = null;
     if($('#ph')) bindPhotos(ph);
     if($('#done')) $('#done').onclick = async e => {
-      const b = e.target; b.disabled = true; const batch = newBatch();
-      try { await sendPhotos(ph, batch, w, no, b); b.textContent = '완료 보내는 중';
+      if(!confirm(`${r.receiver}\n이 오더를 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
+      const b = e.target; b.disabled = true; batch = batch || newBatch();
+      try { await sendPhotos(ph, batch, w, no, b, sent); b.textContent = '완료 보내는 중';
         const j = await rpc('mobile_ob_done', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch});
-        toast(`출고완료 · 사진 ${j.photo_n}장`); openOrder(d, w, no);
-      } catch(x){ b.disabled = false; b.textContent = '출고완료'; $('#er').textContent = x.message; }
+        toast(ph.length ? `출고완료 — 사진 ${j.photo_n ?? ph.length}장은 곧 메일로 갑니다` : '출고완료'); openOrder(d, w, no);
+      } catch(x){ b.disabled = false; b.textContent = '출고완료'; $('#er').textContent = '연결 실패 — 다시 눌러 주세요 (' + x.message + ')'; }
     };
-    if($('#work')) $('#work').onclick = async e => {
-      if(!confirm('작업장으로 보낸 건으로 표시할까요? (출고 아님)')) return;
-      try { await rpc('mobile_ob_work', {p_shipper:S.shipper, p_keys:`${no}|${w}`, p_batch:newBatch()}); toast('작업장 표시'); openOrder(d, w, no); }
+    if($('#work')) $('#work').onclick = async () => {
+      if(!confirm(`${r.receiver}\n\n작업장으로 간 것으로 표시합니다.\n출고완료는 아닙니다(사진·메일 없음).\n실제로 나갈 때 [출고완료]를 눌러 주세요.`)) return;
+      try { await rpc('mobile_ob_work', {p_shipper:S.shipper, p_keys:`${no}|${w}`, p_batch:'W'+newBatch()}); toast('작업장으로 표시'); openOrder(d, w, no); }
       catch(x){ $('#er').textContent = x.message; }
     };
-    if($('#undo')) $('#undo').onclick = async () => {
-      if(!confirm('완료 표시를 되돌릴까요?')) return;
-      try { const j = await rpc('mobile_ob_undo', {p_shipper:S.shipper, p_id:(r.done||r.work).id});
-        toast(j.mailed ? '되돌림 · 사진 메일은 이미 나갔습니다' : '되돌림'); openOrder(d, w, no); }
-      catch(x){ toast(x.message); }
-    };
+    const undo = async (x, msg) => { if(!confirm(msg)) return;
+      try { const j = await rpc('mobile_ob_undo', {p_shipper:S.shipper, p_id:I(x.id)});
+        toast(j.mailed ? '되돌림 — 메일은 이미 보냈습니다' : '되돌림'); openOrder(d, w, no); }
+      catch(e){ toast(e.message); } };
+    if($('#undo')) $('#undo').onclick = () => { const s = r.done.mail === '보냄' || r.done.mail === '보내는중';
+      undo(r.done, `출고완료 되돌리기\n${r.receiver}\n출고완료 표시를 지웁니다(기록은 남음).${s?'\n이미 보낸 메일은 거둘 수 없습니다.':I(r.done.photos)>0?'\n아직 안 보낸 사진은 지웁니다.':''}`); };
+    if($('#undoW')) $('#undoW').onclick = () => undo(r.work, `작업장 되돌리기\n${r.receiver}\n\n작업장 표시를 지웁니다(기록은 남음).`);
   } catch(e){ $('#app').innerHTML = `<button id="back">‹ 목록</button><div class="err">${esc(e.message)}</div>`; $('#back').onclick = () => go('out'); }
 }
 
-function openGroup(rs, g){
+// 편의점 등 묶음 — 펼치면 오더별 품목 · [출고완료] 한 번에(mobile_ob_done_group) · 작업장 · 되돌리기(누름 번호마다 한 번)
+async function openGroup(g){
+  $('#ttl').textContent = `${g}`;
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  let list; try { list = await rpc('mobile_outbound', {p_date:S.date, p_shipper:S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const rs = (list.rows || []).filter(r => r.grp === g);
+  const doneN = rs.filter(r => r.done).length, allDone = doneN === rs.length;
+  const todo = rs.filter(r => !r.done), bare = rs.filter(r => !r.done && !r.work), worked = rs.filter(r => !r.done && r.work);
+  const doneRef = (rs.find(r => r.done && I(r.done.photos) > 0) || rs.find(r => r.done) || {}).done;
   $('#ttl').textContent = `${g} ${rs.length}건`;
-  const todo = rs.filter(r => !r.done && !r.work);
   $('#app').innerHTML = `<button id="back">‹ 목록</button>
-    <div class="card" style="margin-top:10px">${rs.map(r => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
-      <div style="flex:1">${esc(r.receiver)}<div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA</div></div>
-      ${r.done?'<span class="pill ok">완료</span>':r.work?'<span class="pill w">작업장</span>':'<span class="pill">미완료</span>'}</div>`).join('')}</div>
-    ${todo.length && outCheck() ? `<div class="card">${photoBox()}<button class="pri" id="gd" style="width:100%;margin-top:10px">${todo.length}건 한 번에 출고완료</button><div class="err" id="er"></div></div>` : ''}`;
+    <div class="card" style="margin-top:10px">${rs.map((r, i) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="row">
+      <div style="flex:1"><b>${esc(r.receiver)}</b><div class="mut">출고번호 ${esc(r.outbound_no)} · ${I(r.items_n)}품목 · ${I(r.locs_n)}칸 · ${n(r.qty)}개</div></div>
+      ${r.done?'<span class="pill ok">✅</span>':r.work?'<span class="pill w">🛠</span>':''}</div><table id="it${i}"><tr><td class="mut">불러오는 중…</td></tr></table></div>`).join('')}</div>
+    ${outCheck() && doneRef ? `<div class="card row"><span style="flex:1;color:var(--ok);font-weight:600" class="sm">✅ 출고완료${allDone?` (${rs.length}건)`:` (${doneN}/${rs.length}건)`} · ${esc(doneRef.by)} · ${esc(doneRef.at)}${I(doneRef.photos)?` · 사진 ${I(doneRef.photos)}장`:''}${mailTxt(doneRef.mail)?` · ${mailTxt(doneRef.mail)}`:''}</span><button class="lnk" id="ug">되돌리기</button></div>` : ''}
+    ${outCheck() && worked.length ? `<div class="card row"><span style="flex:1;font-weight:600" class="sm c-brown">🛠 작업장 (${worked.length}건) · ${esc(worked[0].work.by)} · ${esc(worked[0].work.at)} (출고 아님)</span><button class="lnk" id="uw">되돌리기</button></div>` : ''}
+    ${todo.length && outCheck() ? `<div class="card">${photoBox()}<button class="pri" id="gd" style="width:100%;margin-top:10px">${doneN?`나머지 출고완료 (${todo.length}건)`:`출고완료 (${rs.length}건)`}</button>
+      ${bare.length?`<button id="gw" style="width:100%;margin-top:6px">작업장으로 감${bare.length>1?` (${bare.length}건)`:''} · 출고 아님</button>`:''}<div class="err" id="er"></div></div>` : ''}`;
   $('#back').onclick = () => go('out');
-  const ph = []; if($('#ph')) bindPhotos(ph);
+  rs.forEach((r, i) => rpc('mobile_outbound_items', {p_date:S.date, p_no:r.outbound_no, p_shipper:S.shipper, p_wms:r.wms_date||''})
+    .then(j => { const t = $('#it'+i); if(t) t.innerHTML = itemRows(j.rows || []); }).catch(() => {}));
+  const ph = [], sent = {n:0}; let batch = null; if($('#ph')) bindPhotos(ph);
+  const keys = xs => xs.map(r => `${r.outbound_no}|${r.wms_date||''}`).join(',');
   if($('#gd')) $('#gd').onclick = async e => {
-    const b = e.target; b.disabled = true; const batch = newBatch(), lead = todo[0];
-    try { await sendPhotos(ph, batch, lead.wms_date, lead.outbound_no, b); b.textContent = '완료 보내는 중';
-      const j = await rpc('mobile_ob_done_group', {p_shipper:S.shipper, p_keys: todo.map(r => `${r.outbound_no}|${r.wms_date}`).join(','), p_batch:batch});
-      toast(`${j.done}건 완료${j.skipped?` · ${j.skipped}건은 이미 완료`:''}`); go('out');
+    if(!confirm(`${g} ${todo.length}건 출고완료\n${todo.map(x => x.receiver).join('\n')}\n\n모두 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일 1통으로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
+    const b = e.target; b.disabled = true; batch = batch || newBatch(); const lead = todo[0];
+    try { await sendPhotos(ph, batch, lead.wms_date, lead.outbound_no, b, sent); b.textContent = '완료 보내는 중';
+      const j = await rpc('mobile_ob_done_group', {p_shipper:S.shipper, p_keys: keys(todo), p_batch:batch});
+      toast(`${g} ${j.done ?? todo.length}건 출고완료${j.skipped?` · ${j.skipped}건은 이미 완료`:''}${ph.length?' — 사진은 곧 메일로 갑니다':''}`); openGroup(g);
     } catch(x){ b.disabled = false; b.textContent = '다시 시도'; $('#er').textContent = x.message; }
   };
+  if($('#gw')) $('#gw').onclick = async () => {
+    if(!confirm(`작업장 ${bare.length}건\n${bare.map(x => x.receiver).join('\n')}\n\n작업장으로 간 것으로 표시합니다.\n출고완료는 아닙니다(사진·메일 없음).\n실제로 나갈 때 [출고완료]를 눌러 주세요.`)) return;
+    try { await rpc('mobile_ob_work', {p_shipper:S.shipper, p_keys: keys(bare), p_batch:'W'+newBatch()}); toast(`작업장 ${bare.length}건`); openGroup(g); }
+    catch(x){ $('#er').textContent = x.message; }
+  };
+  const undoMany = async (xs, field, msg) => {
+    const ids = {}; xs.forEach(x => { const d = x[field]; if(d){ const key = String(d.b || '') || 'id:' + d.id; if(!(key in ids)) ids[key] = I(d.id); } });
+    if(!Object.keys(ids).length || !confirm(msg)) return;
+    try { for(const id of Object.values(ids)) await rpc('mobile_ob_undo', {p_shipper:S.shipper, p_id:id}); toast('되돌림'); }
+    catch(e){ toast(e.message); }
+    openGroup(g);
+  };
+  if($('#ug')) $('#ug').onclick = () => undoMany(rs, 'done', `${g} 출고완료 되돌리기\n묶음의 출고완료 표시를 지웁니다(기록은 남음).\n이미 보낸 메일은 거둘 수 없습니다.`);
+  if($('#uw')) $('#uw').onclick = () => undoMany(worked, 'work', `작업장 되돌리기\n${worked.map(x => x.receiver).join('\n')}\n\n작업장 표시를 지웁니다(기록은 남음).`);
 }
 
-const curSh = () => S.shippers.find(x => x.key === S.shipper) || {};
-const n = v => (+v || 0).toLocaleString();
-
-// 입고존 재고 → 로케이션 이동 요청 (앱 '입고' 탭과 같은 mobile_inbound_stock · mobile_submit_move)
+// ════════════ 입고존 (앱 InboundTab) ════════════
 async function viewIn(){
-  $('#ttl').textContent = `입고 · ${shName()}`;
+  $('#ttl').textContent = `입고존 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   let j; try { j = await rpc('mobile_inbound_stock', {p_shipper:S.shipper}); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  const rows = j.rows || []; S.inspZone = j.inspect_zone || '';
-  const by = {}; rows.forEach(r => (by[r.batch || r.stock_date] = by[r.batch || r.stock_date] || []).push(r));
-  let h = `<div class="mut" style="margin-bottom:8px">입고존 ${esc(j.zone)} · ${rows.length}줄 · 갱신 ${esc((j.updated_at||'').replace('T',' ').slice(5,16))}</div>`;
-  Object.entries(by).forEach(([b, rs]) => {
-    h += `<div class="mut" style="margin:12px 0 4px">${esc(b)}</div>`;
-    rs.forEach((r, i) => { h += `<div class="card" data-i="${rows.indexOf(r)}"><div class="big" style="font-size:15px">${esc(plainName(r))}${holdPill(r)}</div>
-      <div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)}</div>
-      <div class="row" style="margin-top:4px"><span>${n(r.avail)}EA${r.box?` · ${Math.floor(r.avail/r.box)}박스${r.avail%r.box?`+${r.avail%r.box}`:''}`:''}</span>
-      ${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span>`:''}${r.wonsam?'<span class="pill">원삼</span>':''}</div></div>`; });
-  });
-  if(!rows.length) h += '<p class="mut">입고존에 남은 재고가 없습니다.</p>';
+  if(S.tab !== 'in') return;
+  S.inZone = j.zone || F().inZone; S.inspZone = j.inspect_zone || '';
+  const rows = j.rows || [];
+  const mode = LS.g('inbound_view', 'batch'), byItem = mode === 'item';
+  const nw = noWonsam(), is06 = r => (r.zone || '') === '06-00-00-00';
+  if(S.showW == null) { S.showW = true; S.showY = true; }
+  const nW = rows.filter(r => r.wonsam === true && !is06(r)).length, n6 = rows.filter(is06).length, nY = rows.length - nW - n6;
+  const vis = rows.filter(r => { if(nw) return true; const isW = r.wonsam === true && !is06(r);
+    if(S.whScope === '원삼') return isW; if(S.whScope === '용인') return !isW; if(is06(r)) return true; return isW ? S.showW : S.showY; });
+  const groups = {}; vis.forEach(r => (groups[byItem ? (r.item_code||'') : (r.batch||'')] = groups[byItem ? (r.item_code||'') : (r.batch||'')] || []).push(r));
+  const keys = Object.keys(groups).sort((a, b) => byItem ? a.localeCompare(b) : (!a ? 1 : !b ? -1 : b.localeCompare(a)));
+  const card = r => `<div class="card sc ${nw?'':is06(r)?'bg-o6':r.wonsam===true?'bg-won':''}" data-i="${rows.indexOf(r)}">
+      <div class="tt">${esc(r.item_code)} · ${esc(plainName(r))}${holdPill(r)}</div>
+      <div class="mut">LOT ${esc(r.lot)} · ${pltTxt(r.qty, r.pallet_qty)} · ${esc(r.bu)}${r.valid_date?` · 유통 ${esc(r.valid_date)}`:''}${byItem && r.batch?`<br>📥 ${esc(r.batch)}`:''}</div>
+      ${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span> `:''}${!nw && r.wonsam_due?`<span class="pill">${esc(r.wonsam_due)}</span>`:''}</div>`;
+  let h = `<div class="row"><span class="mut" style="flex:1">입고존(${esc(S.inZone)}) 재고 · 갱신 ${esc(String(j.updated_at||'').replace('T',' '))}</span><button class="lnk" id="rf">새로고침</button></div>
+    <div class="chips"><button data-m="batch" class="${!byItem?'on':''}">📅 날짜·제조사별</button><button data-m="item" class="${byItem?'on':''}">📦 상품별</button></div>`;
+  if(S.whScope === '' && !nw) h += `<div class="row"><label class="ck" style="flex:1"><input type="checkbox" id="cw" ${S.showW?'checked':''}>원삼창고 (${nW})</label><label class="ck" style="flex:1"><input type="checkbox" id="cy" ${S.showY?'checked':''}>용인창고 (${nY})</label></div>`;
+  if(!nw) h += '<div class="mut sm">🟩 원삼 · 🟨 06 회수중(원삼→용인)</div>';
+  if(!rows.length) h += '<p class="mut" style="text-align:center;padding:30px">입고존에 재고가 없습니다</p>';
+  keys.forEach(k => { const g = groups[k];
+    h += `<details class="card" ${keys.length===1?'open':''}><summary class="gh">${byItem ? `📦 ${esc(k)} · ${esc(plainName(g[0]))} · ${g.length}줄 · ` : `📥 ${esc(k || '기타 (차수 미매칭)')} · ${g.length}품목 · `}${pltSum(g)}</summary><div class="inner">${g.map(card).join('')}</div></details>`; });
   $('#app').innerHTML = h;
-  $('#app').querySelectorAll('[data-i]').forEach(c => c.onclick = () => moveForm(rows[+c.dataset.i], j.zone, 'in'));
+  $('#rf').onclick = viewIn;
+  $('#app').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.s('inbound_view', b.dataset.m); viewIn(); });
+  if($('#cw')) { $('#cw').onchange = e => { S.showW = e.target.checked; viewIn(); }; $('#cy').onchange = e => { S.showY = e.target.checked; viewIn(); }; }
+  $('#app').querySelectorAll('[data-i]').forEach(c => c.onclick = () => moveSheet(rows[+c.dataset.i], '', viewIn));   // 요청 뒤 탭 자동 전환 안 함(0828)
 }
 
-// 앱 holdTag/plainName 과 같음 — 상품명 끝 '🔒상태'를 떼어 빨간 표시로
-const holdTag = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); if(i < 0) return null; return t.slice(i + 2).trim() || '보류'; };
-const plainName = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); return i < 0 ? t : t.slice(0, i).trimEnd(); };
-const holdPill = r => holdTag(r) ? ` <span class="pill hold">🔒${esc(holdTag(r))}</span>` : '';
-function moveForm(r, from, back){
-  $('#ttl').textContent = '이동 요청';
-  const insp = (curSh().f_inspect | 0) === 1;
-  $('#app').innerHTML = `<button id="back">‹ 뒤로</button>
-    <div class="card" style="margin-top:10px"><div class="big" style="font-size:15px">${esc(plainName(r))}${holdPill(r)}</div>
-    <div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)} · 지금 ${esc(from)} · 가용 ${n(r.avail)}EA</div>
-    <label>보낼 로케이션</label><input id="to" placeholder="03-41-47-04" inputmode="numeric" autocomplete="off">
-    ${insp && S.inspZone ? `<button id="ins" style="margin-top:6px">검사존 ${esc(S.inspZone)}</button>` : ''}
-    <label>수량(EA)</label><input id="q" type="number" inputmode="numeric" value="${+r.avail||0}">
-    <button class="pri" id="send" style="width:100%;margin-top:12px">이동 요청 보내기</button><div class="err" id="er"></div></div>`;
-  $('#back').onclick = () => go(back);
-  if(holdTag(r)) { $('#send').disabled = true; $('#er').textContent = `${holdTag(r)} 재고는 이동할 수 없습니다`; return; }
-  let isInsp = false;
-  if($('#ins')) $('#ins').onclick = () => { $('#to').value = S.inspZone; isInsp = true; };
-  $('#to').oninput = e => { let v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.match(/.{1,2}/g)?.join('-') || ''; isInsp = false; };
-  $('#send').onclick = async e => {
-    const to = $('#to').value.trim(), q = parseInt($('#q').value, 10);
-    if(!/^\d{2}-\d{2}-\d{2}-\d{2}$/.test(to)) { $('#er').textContent = '로케이션을 8자리로 넣어 주세요'; return; }
-    if(!(q > 0) || q > (+r.avail || 0)) { $('#er').textContent = `수량은 1~${n(r.avail)} 사이`; return; }
-    e.target.disabled = true;
-    try { await rpc('mobile_submit_move', {p_shipper:S.shipper, p_bu:r.bu, p_item:r.item_code, p_lot:r.lot, p_valid:r.valid_date || '',
-            p_to_loc:to, p_qty:q, p_memo: isInsp ? '검사존' : '모바일웹', p_from_loc:from, p_in_date:r.stock_date || ''});
-      toast(`요청함 · ${to} ${n(q)}EA`); go('req'); }
-    catch(x){ e.target.disabled = false; $('#er').textContent = x.message; }
+// ════════════ 이동 요청 (앱 MoveSheet) ════════════
+async function occupants(loc){
+  const out = [], f = F();
+  for(const b of [f.offBu, f.onBu]) { if(!b) continue;
+    try { const j = await rpc('mobile_stock', {p_bu:b, p_query:loc, p_limit:50, p_shipper:S.shipper});
+      (j.rows || []).forEach(x => { if((x.loc || '') === loc && (+x.avail || 0) > 0) out.push(`${x.item_code}  ${x.avail}개${b === f.onBu ? ' (온라인)' : ''}`); });
+    } catch(e){} }
+  return out;
+}
+function moveSheet(row, fromLoc, onDone){
+  const f = F(), avail = I(row.avail), pallet = I(row.pallet_qty), unit = I(row.unit_per_box ?? row.box ?? 0);
+  const inspShown = f.insp && (fromLoc === '' || fromLoc === (S.inZone || f.inZone));
+  const inspMax = unit > 1 ? unit : 2000;
+  let remaining = avail, sent = 0, cont = false, insp = false, busy = false, sticky = 0, timer = null;
+  const inspOk = () => remaining > 0 && remaining <= inspMax && !row.insp_sent;
+  const nextQty = () => { if(f.itemsWms && sticky > 0) return Math.min(remaining, sticky); if(pallet > 0) return Math.min(remaining, pallet); return remaining; };
+  const sh = openSheet(`<h3>${esc(row.item_code)} · LOT ${esc(row.lot)}</h3>
+    <div class="mut" id="mh"></div>
+    ${holdTag(row) ? `<div class="err">${esc(holdTag(row))} 재고는 이동할 수 없습니다</div>` : ''}
+    <label id="ll">옮길 로케이션 — 다 입력되면 자동 진행</label>
+    <input id="to" placeholder="01020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    ${inspShown ? `<div class="sw"><input type="checkbox" id="ins"><div><b>검사존으로 보내기</b><div class="mut" id="insd"></div></div></div>` : ''}
+    <div style="margin-top:6px">${qtyInputs(unit, '수량 (개)', null)}</div>
+    <div class="err" id="er"></div>
+    <div class="row" style="margin-top:12px"><label class="ck"><input type="checkbox" id="ct">연속</label><button class="pri" id="send" style="flex:1">이동 요청 보내기</button></div>`);
+  const head = () => { sh.querySelector('#mh').textContent = `어디서: ${!fromLoc || fromLoc === (S.inZone || f.inZone) ? '입고존' : fromLoc}  ·  가용 ${unit > 1 ? q3(avail, unit) : avail + '개'}${pallet > 0 ? `  ·  1판 ${pallet}개` : ''}${cont || sent > 0 ? `  ·  남은 ${remaining}개` : ''}`; };
+  const sumLine = () => { if(unit > 1){ const q = qtyRead(unit); $('#qsum').textContent = !q ? '박스나 낱개를 입력하세요' : `= 옮길 수량 총 ${q}개`; } };
+  const inspDesc = () => { if(!$('#insd')) return; $('#ins').checked = insp; $('#ins').disabled = busy || (!insp && !inspOk());
+    $('#insd').textContent = row.insp_sent ? `이 입고 묶음은 이미 검사존으로 보냈습니다 (${row.insp_sent})`
+      : insp ? `남은 ${remaining}개 전부 → 검사존${S.inspZone ? ` · 마지막 검사존 ${S.inspZone}` : ' · 처음이면 검사존 로케이션을 찍어 주세요'}`
+      : inspOk() ? '남은 수량이 1박스 이하 — 켤 수 있습니다' : unit > 1 ? `남은 수량이 1박스(${unit}개) 이하일 때 켜집니다` : '입수 미정 — 남은 수량 2,000개 이하일 때 켜집니다';
+    $('#ll').textContent = insp ? '검사존 로케이션 — 바뀌었으면 새로 찍기' : '옮길 로케이션 — 다 입력되면 자동 진행';
+    sh.querySelectorAll('#qb,#qe,#qt').forEach(x => x.disabled = insp); };
+  head(); qtySet(unit, nextQty()); sumLine(); inspDesc();
+  sh.querySelectorAll('#qb,#qe,#qt').forEach(x => x.oninput = sumLine);
+  if(holdTag(row) || avail <= 0) { $('#send').disabled = true; if(avail <= 0 && !holdTag(row)) $('#er').textContent = '가용 재고가 없어 이동할 수 없습니다'; return; }
+  setTimeout(() => $('#to') && $('#to').focus(), 50);
+  $('#ct').onchange = e => { cont = e.target.checked; head(); };
+  if($('#ins')) $('#ins').onchange = e => { insp = e.target.checked; $('#er').textContent = '';
+    if(insp){ $('#to').value = S.inspZone; $('#to').select(); qtySet(unit, remaining); } else { $('#to').value = ''; qtySet(unit, nextQty()); }
+    sumLine(); inspDesc(); $('#to').focus(); };
+  $('#to').oninput = e => { clearTimeout(timer); if(!locFilled(e.target.value) || busy) return;
+    timer = setTimeout(() => { if(locFilled($('#to').value) && !busy) submit(); }, 250); };
+  $('#to').onkeydown = e => { if(e.key === 'Enter') submit(); };
+  const submit = async () => {
+    if(busy) return;
+    const loc = normLoc($('#to').value);
+    if(insp && !inspOk()) { $('#er').textContent = '검사존은 남은 수량이 1박스 이하일 때만 보낼 수 있습니다'; return; }
+    const qty = insp ? remaining : (qtyRead(unit) || 0);
+    if(!loc) { $('#er').textContent = '로케이션을 넣어 주세요'; return; }
+    if(qty <= 0) { $('#er').textContent = '수량을 넣어 주세요'; return; }
+    if(qty > remaining) { $('#er').textContent = `수량은 ${remaining}개까지입니다`; return; }
+    const we = destWarehouseErr(loc); if(we) { $('#er').textContent = we; return; }
+    busy = true; $('#send').disabled = true; $('#send').textContent = '보내는 중…'; $('#er').textContent = '';
+    try {
+      if(await locMissing(loc)) { $('#er').textContent = `${loc} — WMS 에 없는 칸입니다. 로케이션을 다시 확인하세요`; return; }
+      // ① 목적지에 이미 재고가 있으면 확인 — 검사존은 묻지 않는다(1028)
+      const occ = insp ? [] : await occupants(loc);
+      if(occ.length && !confirm(`이미 재고가 있는 칸입니다\n\n${loc} 에 아래 재고가 적치되어 있습니다:\n\n${occ.join('\n')}\n\n그래도 넣을까요?`)) { $('#to').value = ''; return; }
+      // ② 이동 요청 — 앱과 같은 인자(+ p_in_date: 서버 1118 검사품 묶음 키)
+      const j = await rpc('mobile_submit_move', {p_shipper:S.shipper, p_bu:row.bu, p_item:row.item_code, p_lot:row.lot, p_valid:row.valid_date || '',
+        p_to_loc:loc, p_qty:qty, p_memo: insp ? '검사존' : '모바일웹',p_from_loc:fromLoc, p_in_date:String(row.stock_date || '').slice(0, 10)});
+      if(insp) S.inspZone = loc;
+      sent++; remaining = Math.max(0, remaining - qty);
+      if(f.itemsWms && qty > 0) sticky = qty;
+      if(cont && remaining > 0){
+        $('#to').value = ''; insp = false; qtySet(unit, nextQty()); sumLine(); head(); inspDesc(); $('#to').focus();
+        toast(`#${j.id} ${loc} ${qty}개 → 남은 ${remaining}개`);
+      } else {
+        closeSheet(); toast(sent > 1 ? `연속 ${sent}건 요청 완료 — 곧 처리됩니다` : `이동 요청 #${j.id} 접수 — 곧 처리됩니다`); onDone && onDone();
+      }
+    } catch(x){ $('#er').textContent = (x.message || '').startsWith('서버') ? '연결 실패 — ' + x.message : x.message; }
+    finally { busy = false; if($('#send')) { $('#send').disabled = false; $('#send').textContent = '이동 요청 보내기'; } inspDesc(); }
   };
+  $('#send').onclick = submit;
 }
 
+// ════════════ 내 요청 (4초 자동 갱신) ════════════
 async function viewReq(){
   $('#ttl').textContent = '내 요청';
-  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
-  let j; try { j = await rpc('mobile_my_requests', {p_limit:50, p_shipper:S.shipper}); }
-  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  const cls = s => /완료|done|ok/i.test(s) ? 'ok' : /실패|error|fail/i.test(s) ? '' : 'w';
-  $('#app').innerHTML = `<button id="rf">새로고침</button>` + ((j.rows || []).map(r => `<div class="card" style="margin-top:10px">
-    <div class="row"><span class="pill ${cls(r.status)}">${esc(r.status)}</span><span class="mut">${esc((r.created_at||'').replace('T',' ').slice(5,16))}</span></div>
-    <div style="margin-top:4px">${esc(r.item_code)} · ${esc(r.lot)} · ${n(r.qty)}EA</div>
-    <div class="mut">${esc(r.from_loc)} → ${esc(r.to_loc)}${r.move_no?` · ${esc(r.move_no)}`:''}</div>
-    ${r.error?`<div class="err">${esc(r.error)}</div>`:''}</div>`).join('') || '<p class="mut">요청이 없습니다.</p>');
-  $('#rf').onclick = viewReq;
+  if(!$('#reqL')) $('#app').innerHTML = '<div id="reqL"><p class="mut">불러오는 중…</p></div>';
+  const draw = async () => {
+    let j; try { j = await rpc('mobile_my_requests', {p_limit:30, p_shipper:S.shipper}); }
+    catch(e){ if($('#reqL')) $('#reqL').innerHTML = `<div class="err">연결 실패 — ${esc(e.message)}</div>`; return; }
+    if(S.tab !== 'req' || !$('#reqL')) return;
+    const col = s => ({'완료':'#16a34a','실패':'#dc2626','처리중':'#2563eb'})[s] || '#f59e0b';
+    const rows = j.rows || []; S.reqRows = rows;
+    $('#reqL').innerHTML = rows.map((r, i) => { const all = (r.kind || 'move') === 'moveall', can = r.status === '완료' && !all;
+      return `<div class="card" ${can?`data-i="${i}" style="cursor:pointer"`:''}><div class="row"><span class="dot" style="background:${col(r.status)}"></span>
+        <span style="flex:1">${all ? `#${r.id}  📦칸통째 ${esc(r.from_loc)} → ${esc(r.to_loc)}` : `#${r.id}  ${esc(r.item_code)} → ${esc(r.to_loc)}  ${esc(r.qty)}개`}</span></div>
+        <div class="mut">${[esc(r.status), r.move_no ? `전표 ${esc(r.move_no)}` : '', r.error ? `<span class="err">${esc(r.error)}</span>` : '', can ? '누르면 다시 이동' : '', esc(String(r.created_at||'').replace('T',' '))].filter(Boolean).join('  ·  ')}</div></div>`; }).join('')
+      || '<p class="mut" style="text-align:center;padding:30px">요청 내역이 없습니다</p>';
+    $('#reqL').querySelectorAll('[data-i]').forEach(c => c.onclick = () => { const r = rows[+c.dataset.i];
+      clearInterval(S.reqTimer);
+      moveSheet({bu: r.bu || F().offBu, item_code: r.item_code, lot: r.lot, valid_date: r.valid_date || '', avail: r.qty}, String(r.to_loc || ''), viewReq); });
+  };
+  await draw();
+  clearInterval(S.reqTimer);
+  S.reqTimer = setInterval(() => { if(S.tab === 'req' && !$('#ov')) draw(); else if(S.tab !== 'req') clearInterval(S.reqTimer); }, 4000);
 }
 
-// 재고 검색 → 칸 이동 요청 (앱 '재고' 탭과 같은 mobile_stock)
-function viewStock(){
-  $('#ttl').textContent = `재고 · ${shName()}`;
-  $('#app').innerHTML = `<div class="row"><input id="sq" placeholder="품목코드·이름·로케이션·LOT" value="${esc(S.sq||'')}"><button id="sg">찾기</button></div><div id="sr"></div>`;
-  const run = async () => {
-    S.sq = $('#sq').value.trim(); if(!S.sq) return;
-    $('#sr').innerHTML = '<p class="mut">찾는 중…</p>';
-    try { const j = await rpc('mobile_stock', {p_bu: curSh().off_bu || 'C0042', p_query:S.sq, p_limit:100, p_shipper:S.shipper});
-      const rows = j.rows || [];
-      $('#sr').innerHTML = `<div class="mut" style="margin:8px 0">${rows.length}줄${rows.length>=100?' (100줄까지)':''}</div>` + rows.map((r, i) => `<div class="card" data-i="${i}">
-        <div class="row"><b style="flex:1">${esc(r.loc)}</b><span>${n(r.qty)}EA${r.unit_per_box?` · ${r.qty_box}박스${r.qty_ea?`+${r.qty_ea}`:''}`:''}</span></div>
-        <div style="font-size:14px">${esc(plainName(r))}${holdPill(r)}</div><div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)} · 입고 ${esc(r.stock_date)}${+r.wait?` · 할당 ${n(r.wait)}`:''}</div></div>`).join('');
-      $('#sr').querySelectorAll('[data-i]').forEach(c => c.onclick = () => { const r = rows[+c.dataset.i]; moveForm(r, r.loc, 'stock'); });
-    } catch(e){ $('#sr').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
-  };
-  $('#sg').onclick = run; $('#sq').onkeydown = e => { if(e.key === 'Enter') run(); };
-  if(S.sq) run();
+// ════════════ 재고 / 실사 (앱 StockTab · adjustMode) ════════════
+function mergeRows(raw){
+  const m = {}, order = [];
+  raw.forEach(r0 => { const r = {...r0};
+    const k = `${r.bu}|${r.loc}|${r.item_code}|${r.lot}|${r.valid_date ?? ''}|${holdTag(r) ?? ''}`;
+    const t = m[k];
+    if(!t){ r.stock_dates = 1; m[k] = r; order.push(k); }
+    else { t.qty = I(t.qty) + I(r.qty); t.wait = I(t.wait) + I(r.wait); t.avail = I(t.avail) + I(r.avail);
+      const a = String(t.stock_date || ''), b = String(r.stock_date || '');
+      if(b && (!a || b < a)) t.stock_date = r.stock_date;
+      t.stock_dates = I(t.stock_dates) + 1; } });
+  return order.map(k => m[k]);
 }
+function sortStock(rows, mode, asc){
+  if(mode === 'base') return rows;
+  const key = mode === 'loc' ? 'loc' : mode === 'indate' ? 'stock_date' : 'valid_date';
+  return [...rows].sort((a, b) => { const x = String(a[key] ?? '').trim(), y = String(b[key] ?? '').trim();
+    if(!x && !y) return 0; if(!x) return 1; if(!y) return -1; const c = x < y ? -1 : x > y ? 1 : 0; return asc ? c : -c; });
+}
+const locLike = s => /^[A-Z0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(normLoc(s));
+function viewStock(adjust){
+  const k = adjust ? 'adj' : 'stk';
+  const st = S[k] = S[k] || {q: LS.g('last_stock_q'), rows: [], searched: false, wonsamOnly: false, sort: 'base', asc: true, upd: '', err: ''};
+  $('#ttl').textContent = `${adjust ? '실사' : '재고'} · ${shName()}`;
+  if(noWonsam()) st.wonsamOnly = false;
+  $('#app').innerHTML = `<div class="row"><input id="sq" type="search" placeholder="상품코드 · 상품명 · 로케이션 검색" value="${esc(st.q||'')}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="sg">찾기</button></div>
+    ${S.whScope !== '용인' && !noWonsam() ? `<div class="chips" style="margin-top:6px"><button id="wo" class="${st.wonsamOnly?'on':''}">🏭 원삼창고만</button></div>` : ''}
+    <div id="sr"></div>`;
+  const draw = () => {
+    const rows = st.rows, q = st.q || '';
+    let h = '';
+    if(st.searched && rows.length) h += `<div class="chips" style="margin-top:6px">${[['base','기본'],['loc','로케이션'],['indate','입고일'],['valid','유통기한']].map(([v, l]) => `<button data-s="${v}" class="${st.sort===v?'on':''}">${l}</button>`).join('')}
+      <button id="asc" ${st.sort==='base'?'disabled':''}>${st.asc ? '↑ 오름' : '↓ 내림'}</button></div>`;
+    if(st.searched) h += `<div class="mut sm" style="text-align:center">기준 ${esc(st.upd)} · ${rows.length}건(최대 ${st.wonsamOnly ? 1000 : 300})</div>`;
+    if(st.searched && rows.length) h += `<div class="legend"><span class="c-red">■ 전량 출고예정</span>&nbsp;&nbsp;&nbsp;<span class="c-blue">■ 일부 출고예정</span></div>`;
+    if(st.err) h += `<div class="err">${esc(st.err)}</div>`;
+    if(!st.searched) h += `<p class="mut" style="text-align:center;padding:30px">${adjust ? '실사 모드 (관리자)<br>로케이션 또는 상품명·코드를 검색하세요<br>결과를 누르면 실재고를 입력합니다' : '로케이션 또는 상품명·코드를 검색하세요<br>결과를 누르면 그 자리에서 이동 요청을 할 수 있습니다'}</p>`;
+    if(st.searched && !rows.length && !st.err) h += adjust && F().qps && locLike(q) ? createCard(normLoc(q)) : '<p class="mut" style="text-align:center;padding:30px">검색 결과가 없습니다</p>';
+    if(st.searched && rows.length && !adjust && locLike(q)) h += moveAllCard(normLoc(q), rows);
+    const sorted = sortStock(rows, st.sort, st.asc), groups = {}, gk = [];
+    sorted.forEach(r => { const g = `${r.bu}|${r.item_code}|${r.loc}`; if(!groups[g]){ groups[g] = []; gk.push(g); } groups[g].push(r); });
+    gk.forEach(g => { const rs = groups[g]; h += rs.length === 1 ? rowCard(rs[0], false, adjust) : groupCard(rs, adjust); });
+    $('#sr').innerHTML = h;
+    $('#sr').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st.sort = b.dataset.s; draw(); });
+    if($('#asc')) $('#asc').onclick = () => { st.asc = !st.asc; draw(); };
+    $('#sr').querySelectorAll('[data-r]').forEach(c => c.onclick = e => { e.stopPropagation(); const r = st.rows[+c.dataset.r];
+      if(adjust) adjustSheet(r, refocus); else stockDetail(r); });
+    if($('#mva')) $('#mva').onclick = () => { const l = normLoc(q); document.activeElement && document.activeElement.blur();
+      const info = moveAllInfo(l, rows); (S.house ? houseRegisterSheet : moveAllSheet)(l, info, refocus); };
+    if($('#mkc')) $('#mkc').onclick = () => { const l = normLoc(q); createStockSheet(l, l.startsWith('Q') ? F().onBu : F().offBu, refocus); };
+  };
+  const refocus = () => { run().then(() => { const i = $('#sq'); if(i){ i.focus(); i.select(); } }); };
+  const run = async () => {
+    st.q = $('#sq').value.trim();
+    if(!st.q && !st.wonsamOnly){ st.rows = []; st.searched = false; st.err = ''; draw(); return; }
+    LS.s('last_stock_q', st.q);
+    $('#sr').innerHTML = '<p class="mut">찾는 중…</p>';
+    try { const j = await rpc('mobile_stock', {p_shipper:S.shipper, p_bu:'ALL', p_query:st.q, p_limit: st.wonsamOnly ? 1000 : 300, p_wonsam: st.wonsamOnly});
+      st.rows = mergeRows(j.rows || []).filter(x => locInScope(String(x.loc || '')));
+      st.upd = String(j.updated_at || '').replace('T', ' '); st.err = '';
+    } catch(e){ st.err = '연결 실패 — ' + e.message; st.rows = []; }
+    st.searched = true;
+    if(S.tab === (adjust ? 'adjust' : 'stock') && $('#sr')) draw();
+  };
+  S.stockRun = run;
+  $('#sg').onclick = run;
+  $('#sq').onkeydown = e => { if(e.key === 'Enter') { e.target.blur(); run(); } };
+  $('#sq').onfocus = e => setTimeout(() => e.target.select(), 0);   // 다시 누르면 전체 선택(0728)
+  if($('#wo')) $('#wo').onclick = () => { st.wonsamOnly = !st.wonsamOnly; $('#wo').classList.toggle('on', st.wonsamOnly); run(); };
+  if(st.q || st.wonsamOnly) run(); else draw();
+}
+function rowCard(r, inGroup, adjust){
+  const idx = (S[adjust ? 'adj' : 'stk'].rows).indexOf(r), ac = allocCls(r.wait, r.avail);
+  const bg = !ac ? (inGroup ? 'bg-grp' : '') : (I(r.avail) <= 0 ? 'bg-red' : 'bg-blue');
+  const ht = holdTag(r);
+  return `<div class="card sc ${bg} ${ac?'al':''}" data-r="${idx}"><div class="row"><div style="flex:1;min-width:0">
+    <div class="tt ${ac}">${inGroup ? `<span style="font-family:monospace">LOT ${esc(r.lot)}</span>` : `${buTag(r.bu)}${esc(r.item_code)} · ${esc(plainName(r))}`}</div>
+    <div class="sm ${ac || 'mut'}">${inGroup ? '' : `${esc(r.loc)}  ·  LOT ${esc(r.lot)}<br>`}재고 ${q3(r.qty, r.unit_per_box)}${ht ? `  ·  <span class="holdT">${esc(ht)}</span>` : `  ·  가용 ${esc(r.avail)}`}${I(r.wait) > 0 ? ` (출고예정 ${esc(r.wait)})` : ''}  ·  입수 ${I(r.unit_per_box) > 1 ? esc(r.unit_per_box) : '미등록'}${r.valid_date ? `<br>유통 ${esc(r.valid_date)}` : ''}${r.stock_date ? `   입고 ${esc(r.stock_date)}${I(r.stock_dates) > 1 ? ` 외 ${I(r.stock_dates) - 1}건` : ''}` : ''}</div>
+    </div><span class="${ac}" style="color:${ac?'':'var(--ac)'}">${adjust ? '✎' : '›'}</span></div></div>`;
+}
+function groupCard(g, adjust){
+  const totQty = g.reduce((a, r) => a + I(r.qty), 0), totWait = g.reduce((a, r) => a + I(r.wait), 0), totAvail = g.reduce((a, r) => a + I(r.avail), 0);
+  const lots = new Set(g.map(r => r.lot)).size, valids = new Set(g.map(r => r.valid_date || '').filter(Boolean)).size;
+  const f = g[0], ac = allocCls(totWait, totAvail), held = g.filter(r => holdTag(r)), heldQty = held.reduce((a, r) => a + I(r.qty), 0);
+  return `<details class="card"><summary><div class="tt ${ac}" style="font-size:15px">${buTag(f.bu)}${esc(f.item_code)} · ${esc(plainName(f))}</div>
+    <div class="sm ${ac || 'mut'}">${esc(f.loc)}  ·  재고 ${q3(totQty, f.unit_per_box)}${totWait > 0 ? ` (출고예정 ${totWait})` : ''}${heldQty > 0 ? `  ·  <span class="holdT">${esc([...new Set(held.map(holdTag))].join('·'))} ${heldQty}</span>` : ''}  ·  입수 ${I(f.unit_per_box) > 1 ? esc(f.unit_per_box) : '미등록'}<br>LOT ${lots}종${valids > 1 ? ` · 유통 ${valids}종` : ''} — 눌러서 펼치기</div></summary>
+    <div class="inner">${g.map(r => rowCard(r, true, adjust)).join('')}</div></details>`;
+}
+function moveAllInfo(loc, rows){
+  const here = rows.filter(r => String(r.loc) === loc);
+  return {here, movable: here.reduce((a, r) => a + I(r.avail), 0), waitSum: here.reduce((a, r) => a + I(r.wait), 0),
+    heldSum: here.filter(r => holdTag(r)).reduce((a, r) => a + I(r.qty), 0), items: new Set(here.map(r => r.item_code)).size,
+    bus: [...new Set(here.filter(r => I(r.avail) > 0).map(r => String(r.bu)))]};
+}
+function moveAllCard(loc, rows){
+  const x = moveAllInfo(loc, rows); if(!x.here.length) return '';
+  const house = S.house;
+  return `<div class="card" id="mva" style="background:${house?'var(--houseT)':'var(--mvT)'};cursor:pointer;${x.movable<=0?'opacity:.55;pointer-events:none':''}">
+    <div class="row"><b style="flex:1">${house ? `🏠 이사 등록(파렛트로 뜨기) — ${esc(loc)}` : `📦 칸 통째 이동 — ${esc(loc)}`}</b><span>›</span></div>
+    <div class="mut">${x.items}품목 · 이동가능 ${x.movable}개${x.waitSum > 0 ? ` · 물림 ${x.waitSum}개는 이 칸에 남김` : ''}${x.heldSum > 0 ? ` · 보류 ${x.heldSum}개는 이 칸에 남김` : ''}${x.movable <= 0 ? ' — 가용이 없어 이동 불가' : ''}${house ? '<br>등록하면 파렛트 번호를 알려드립니다 (09 대기구역행)' : ''}</div></div>`;
+}
+function createCard(loc){
+  return `<div class="card" style="background:var(--newT);text-align:center"><div class="big">${esc(loc)} — 빈 칸입니다</div>
+    <div class="mut">고정로케이션이면 이 자리에서 재고를 만들 수 있습니다.<br>품목은 고정칸 마스터에서 자동으로 정해집니다.</div>
+    <button class="pri" id="mkc" style="width:100%;margin-top:10px">재고 생성 (실사)</button></div>`;
+}
+
+// 재고 상세 (앱 StockDetailSheet) — 정보 + [재고 이동] [할당 보기]
+function stockDetail(row){
+  const f = F(), avail = I(row.avail), qty = I(row.qty), wait = I(row.wait), upb = I(row.unit_per_box), ht = holdTag(row);
+  const name = String(row.item_name || ''), isQ = name.includes('🔄');
+  const kv = (k, v, cls='') => `<div class="kv ${cls}"><span>${k}</span><span>${v}</span></div>`;
+  const sh = openSheet(`<div class="big" style="font-size:16px">${esc(plainName(row))}</div><div class="mut">${esc(row.item_code)}</div><hr>
+    ${kv('로케이션', esc(row.loc), 'st')}
+    ${kv('창고', row.bu === f.onBu ? `온라인 (${esc(f.onBu)})` : `오프라인 (${esc(f.offBu)})`)}
+    ${kv('LOT', esc(row.lot ?? '*'))}${kv('유통기한', esc(row.valid_date || '-'))}${kv('입고일', esc(row.stock_date || '-'))}<hr>
+    ${kv('박스입수', upb > 0 ? `${upb}개 / 1박스` : 'WMS 미등록')}${kv('총 재고', `${qty}개`)}${kv('&nbsp;&nbsp;└ 박스/낱개', unitTxt(qty, row.qty_box, upb))}
+    ${kv('출고대기', wait > 0 ? `${wait}개` : '없음')}${wait > 0 ? kv('&nbsp;&nbsp;└ 박스/낱개', unitTxt(wait, row.wait_box, upb)) : ''}
+    ${ht ? kv('상태', `<span class="holdT">${esc(ht)}</span>`, 'st') + `<div class="holdT sm" style="margin-top:6px">${esc(ht)} 재고라 이동할 수 없습니다</div>`
+         : kv('가용', `${avail}개`, 'st') + kv('&nbsp;&nbsp;└ 박스/낱개', `<b>${unitTxt(avail, row.avail_box, upb)}</b>`) + (avail <= 0 ? '<div class="err sm">가용 재고가 없어 이동할 수 없습니다</div>' : '')}
+    ${wait > 0 && isQ ? `<hr><b class="sm">🔄 보충 지시 내역</b><div style="font-size:13.5px;margin-top:4px">${esc(name.split('🔄').pop().trim())} — ${q3(wait, upb)}<br>이 칸에서 위 수량을 꺼내 Q칸으로 옮기는 지시입니다 (전산은 이미 반영됨 · 실물만 이동)</div>` : ''}
+    ${wait > 0 && !isQ ? `<hr><b class="sm">📅 출고 예정 — 날짜 · 어디로 · 박스/낱개</b><div id="plan" style="font-size:13.5px;margin-top:4px" class="mut">불러오는 중…</div>` : ''}
+    <div class="acts"><button class="pri" id="mv" ${avail > 0 && !ht ? '' : 'disabled'}>재고 이동</button><button id="al" style="color:#b7791f;border-color:#b7791f">할당 보기</button></div>`);
+  if(sh.querySelector('#plan')) rpc('mobile_alloc', {p_item: String(row.item_code), p_loc: String(row.loc)}).then(j => {
+    const p = sh.querySelector('#plan'); if(!p) return;
+    const mine = (j.rows || []).filter(x => String(x.loc) === String(row.loc));
+    if(!mine.length){ p.textContent = '내역 없음 — 캐시(10분) 갱신 전이거나 오늘 이전 출고분입니다'; return; }
+    const grp = {}; mine.forEach(x => { const k = `${x.out_date}|${x.receiver}`; grp[k] = (grp[k] || 0) + I(x.qty); });
+    p.className = ''; p.innerHTML = Object.keys(grp).sort().map(k => { const [d, rc] = k.split('|'); return `<div style="padding:2px 0">${esc(d.length >= 10 ? d.slice(5) : d)}  ${esc(rc)} — ${q3(grp[k], upb)}</div>`; }).join('');
+  }).catch(e => { const p = sh.querySelector('#plan'); if(p) p.textContent = e.message; });
+  sh.querySelector('#mv').onclick = () => moveSheet(row, String(row.loc || ''), () => go('req'));   // 재고 탭 이동 뒤 = 내 요청으로(앱 onMoved)
+  sh.querySelector('#al').onclick = () => allocSheet(row);
+}
+// 할당 보기 (앱 AllocSheet) — 출고건(전표)별, 내가 본 칸이 걸린 건 먼저·빨간 글씨
+async function allocSheet(row){
+  const sh = openSheet(`<h3 style="text-align:center">${esc(row.item_code)} 할당 현황</h3><div class="mut sm" id="au" style="text-align:center">내일 출고분부터</div><div id="ab"><p class="mut">불러오는 중…</p></div>`);
+  let j; try { j = await rpc('mobile_alloc', {p_item: String(row.item_code || ''), p_loc: String(row.loc || '')}); }
+  catch(e){ sh.querySelector('#ab').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const rows = j.rows || [], myLoc = String(row.loc || '');
+  sh.querySelector('#au').textContent = `내일 출고분부터 · 기준 ${String(j.updated_at || '').replace('T', ' ')}`;
+  if(!rows.length){ sh.querySelector('#ab').innerHTML = '<p style="text-align:center;padding:20px">내일 이후 걸린 할당이 없습니다</p>'; return; }
+  const groups = {}; rows.forEach(a => (groups[a.outbound_no || '-'] = groups[a.outbound_no || '-'] || []).push(a));
+  const keys = Object.keys(groups).sort((x, y) => { const gx = groups[x], gy = groups[y];
+    const mx = gx.some(e => e.mine === true) ? 0 : 1, my = gy.some(e => e.mine === true) ? 0 : 1; if(mx !== my) return mx - my;
+    const d = String(gx[0].out_date).localeCompare(String(gy[0].out_date)); return d || x.localeCompare(y); });
+  const total = rows.reduce((a, b) => a + I(b.qty), 0);
+  sh.querySelector('#ab').innerHTML = `<div style="text-align:right;font-weight:700">출고건 ${keys.length}건 · 합계 ${total}개</div>` + keys.map(k => { const g = groups[k], mine = g.some(e => e.mine === true), sum = g.reduce((a, b) => a + I(b.qty), 0);
+    return `<details class="card" style="${mine ? 'background:var(--mineT)' : ''}"><summary><div style="font-size:15px;${mine ? 'color:var(--red);font-weight:700' : 'font-weight:500'}">${esc(g[0].receiver || '')}</div>
+      <div class="sm ${mine ? 'c-red' : 'mut'}">${esc(g[0].out_date || '')}  ·  전표 ${esc(k)}  ·  ${g.length}칸  ·  ${sum}개</div></summary>
+      <div class="inner">${g.map(a => `<div class="row" style="padding:4px 0 4px 20px;${a.mine === true ? 'color:var(--red);font-weight:700' : ''}"><span style="flex:1">${esc(a.loc || '')}    LOT ${esc(a.lot || '*')}</span><b>${esc(a.qty)}개</b></div>`).join('')}</div></details>`; }).join('')
+    + (myLoc ? `<div class="c-red sm" style="margin-top:6px">빨간 글씨 = 지금 보고 있는 칸(${esc(myLoc)})이 걸린 출고건</div>` : '');
+}
+// 칸 통째 이동 (앱 MoveAllSheet)
+function moveAllSheet(loc, x, onDone){
+  const bu = x.bus[0] || F().offBu;
+  const sh = openSheet(`<h3>📦 칸 통째 이동 — ${esc(loc)}</h3><div>${x.items}품목 · 가용 ${x.movable}개 전량${x.waitSum > 0 ? ` · 물림 ${x.waitSum}개 남김` : ''}</div>
+    ${x.bus.length > 1 ? '<div class="mut sm">온라인·오프라인 재고를 합쳐 전부 옮깁니다</div>' : ''}
+    <label>목적지 로케이션 (Q칸 불가)</label><input id="to" placeholder="01020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="pri" id="send" style="width:100%;margin-top:12px">전량 이동 요청</button><div class="err" id="er"></div>`);
+  setTimeout(() => $('#to') && $('#to').focus(), 50);
+  const submit = async () => {
+    const dest = normLoc($('#to').value), er = $('#er');
+    if(!locLike(dest)) { er.textContent = '목적지 로케이션을 끝까지 입력하세요'; return; }
+    if(dest.startsWith('Q')) { er.textContent = 'Q칸으로는 통째 이동할 수 없습니다 (1칸 1품목)'; return; }
+    if(dest === loc) { er.textContent = '출발지와 목적지가 같습니다'; return; }
+    const we = destWarehouseErr(dest); if(we) { er.textContent = we; return; }
+    if(await locMissing(dest)) { er.textContent = `${dest} — WMS 에 없는 칸입니다. 로케이션을 다시 확인하세요`; return; }
+    if(!confirm(`칸 통째 이동\n\n${loc} → ${dest}\n\n${x.items}품목 · 가용 ${x.movable}개 전량 이동\n${x.bus.length > 1 ? '온라인·오프라인 합쳐서 전부\n' : ''}${x.waitSum > 0 ? `물림 ${x.waitSum}개는 ${loc} 에 남습니다\n` : ''}(품목·수량은 실행 순간 재고로 다시 확정됩니다)\n\n계속할까요?`)) return;
+    $('#send').disabled = true; er.textContent = '';
+    try { const j = await rpc('mobile_submit_move_all', {p_shipper:S.shipper, p_bu:bu, p_from_loc:loc, p_to_loc:dest, p_memo:'모바일 칸통째'});
+      closeSheet(); toast(`칸 통째 이동 접수 #${j.id} — 내 요청에서 결과를 확인하세요`); onDone && onDone(); }
+    catch(e){ er.textContent = e.message; if($('#send')) $('#send').disabled = false; }
+  };
+  $('#send').onclick = submit; $('#to').onkeydown = e => { if(e.key === 'Enter') submit(); };
+}
+// 이사 등록 (앱 HouseRegisterSheet)
+function houseRegisterSheet(loc, x, onDone){
+  const bu = x.bus[0] || F().offBu;
+  openSheet(`<h3>🏠 이사 등록 — ${esc(loc)}</h3><div>${x.items}품목 · 가용 ${x.movable}개 전량을 파렛트로 뜹니다${x.bus.length > 1 ? '<br>온라인·오프라인 재고를 합쳐 한 파렛트로 뜹니다' : ''}${x.waitSum > 0 ? `<br>물림 ${x.waitSum}개는 이 칸에 남습니다` : ''}</div>
+    <button class="pri" id="send" style="width:100%;margin-top:12px">등록 — 파렛트 번호 받기</button><div class="err" id="er"></div>`);
+  $('#send').onclick = async () => { $('#send').disabled = true; $('#er').textContent = '';
+    try { const j = await rpc('mobile_house_register', {p_shipper:S.shipper, p_bu:bu, p_from_loc:loc});
+      closeSheet(); onDone && onDone();
+      alert(`🏷 파렛트 ${j.pallet_no}번입니다\n\n실물 파렛트에 크게 "${j.pallet_no}번" 을 적어 주세요.\n\n${loc} 의 가용 재고 전량이 곧 이사 대기(09-00-00-00)로 전산 이동됩니다. 구성은 이사존 탭에서 확인하세요.`); }
+    catch(e){ $('#er').textContent = e.message; if($('#send')) $('#send').disabled = false; } };
+}
+// 실사 입력 (앱 AdjustSheet, 관리자) — "실재고를 이 수량으로"
+function adjustSheet(r, onDone){
+  const unit = I(r.unit_per_box);
+  openSheet(`<h3>${buTag(r.bu)}${esc(r.item_code)} · ${esc(r.item_name || '')}</h3>
+    <div>${esc(r.loc)}  ·  LOT ${esc(r.lot)}${r.valid_date ? `  ·  유통 ${esc(r.valid_date)}` : ''}</div>
+    <div style="font-size:15px;margin-top:4px">전산 재고: ${q3(r.qty, r.unit_per_box)}${I(r.wait) > 0 ? `  <span class="c-red">(출고예정 ${esc(r.wait)} — 조정 주의)</span>` : ''}</div>
+    ${qtyInputs(unit, '세어 본 실재고 (개) — 이 수량으로 전산을 맞춥니다 (0 = 빈 칸)', null)}
+    <button class="pri" id="send" style="width:100%;margin-top:12px">실제 재고로 맞추기</button><div class="err" id="er"></div>`);
+  const sum = () => { if(unit > 1){ const c = qtyRead(unit); $('#qsum').textContent = c == null ? '박스나 낱개를 입력하세요 — 이 수량으로 전산을 맞춥니다' : `= 세어 본 실재고 총 ${c}개 (0 = 빈 칸)`; } };
+  document.querySelectorAll('#qb,#qe,#qt').forEach(x => x.oninput = sum); sum();
+  setTimeout(() => { const i = $('#qb') || $('#qt'); i && i.focus(); }, 50);
+  $('#send').onclick = async () => {
+    const c = qtyRead(unit);
+    if(c == null) { $('#er').textContent = unit > 1 ? '박스나 낱개 수량을 입력하세요 (빈 칸이면 0개로 두 칸 다 0 입력)' : '실재고 수량을 숫자로 입력하세요 (0 이상)'; return; }
+    if(!confirm(`실제 재고로 맞추기\n\n${r.item_code} · ${r.loc}\nLOT ${r.lot}\n\n전산 ${I(r.qty)}개 → 실재고 ${c}개${unit > 1 ? ` (${q3(c, unit)})` : ''}\n\nWMS 재고실사(조정)로 전산이 실제로 바뀝니다.\n계속할까요?`)) return;
+    $('#send').disabled = true; $('#er').textContent = '';
+    try { const j = await rpc('mobile_adjust', {p_bu:String(r.bu), p_loc:String(r.loc), p_item:String(r.item_code), p_lot:String(r.lot), p_valid:String(r.valid_date ?? ''), p_qty:c, p_memo:''});
+      closeSheet(); toast(`실사 접수 #${j.id} — 곧 전산이 ${c}개로 맞춰집니다. 내 요청에서 결과를 확인하세요`); onDone && onDone(); }
+    catch(e){ $('#er').textContent = e.message; if($('#send')) $('#send').disabled = false; }
+  };
+}
+// 빈 고정칸 재고 생성 (앱 CreateStockSheet)
+function createStockSheet(loc, bu0, onDone){
+  const f = F(); let bu = bu0;
+  openSheet(`<h3>${esc(loc)} — 재고 생성 (실사)</h3><div class="mut">품목은 고정칸 마스터에서 자동으로 정해집니다</div>
+    <div class="chips" style="margin-top:8px"><button data-b="${esc(f.onBu)}">온라인 창고</button><button data-b="${esc(f.offBu)}">오프라인 창고</button></div>
+    <label>수량 (개) — 세어 본 실물 수량</label><input id="qt" inputmode="numeric">
+    <label>유통기한 (선택) — 몰라도 됩니다, 공란이면 유통기한 없이 등록</label><input id="vd" placeholder="YYYY-MM-DD" inputmode="numeric">
+    <button class="pri" id="send" style="width:100%;margin-top:12px">재고 생성</button><div class="err" id="er"></div>`);
+  const seg = () => document.querySelectorAll('[data-b]').forEach(b => b.classList.toggle('on', b.dataset.b === bu));
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { bu = b.dataset.b; seg(); }); seg();
+  $('#send').onclick = async () => {
+    const t = $('#qt').value.trim(), qty = /^\d+$/.test(t) ? +t : 0, valid = $('#vd').value.trim();
+    if(qty <= 0) { $('#er').textContent = '수량을 숫자로 입력하세요 (1 이상)'; return; }
+    if(valid && !/^\d{4}-\d{2}-\d{2}$/.test(valid)) { $('#er').textContent = '유통기한은 YYYY-MM-DD 형식 또는 공란'; return; }
+    if(!confirm(`빈 칸 재고 생성\n\n${loc} (${bu === f.onBu ? '온라인' : '오프라인'} 창고)\n\n수량 ${qty}개\n유통기한 ${valid || '(공란)'}\n\n품목은 고정칸 마스터에서 자동으로 정해지고,\nWMS 재고실사로 실제 재고가 만들어집니다.\n계속할까요?`)) return;
+    $('#send').disabled = true;
+    try { const j = await rpc('mobile_create_stock', {p_bu:bu, p_loc:loc, p_qty:qty, p_valid:valid, p_memo:''});
+      closeSheet(); toast(`재고 생성 접수 #${j.id} — 품목은 마스터로 자동 결정됩니다. 내 요청에서 결과를 확인하세요`); onDone && onDone(); }
+    catch(e){ $('#er').textContent = e.message; if($('#send')) $('#send').disabled = false; }
+  };
+}
+
+// ════════════ 이사존 (앱 HouseTab — 이사 모드) ════════════
+async function viewHouse(){
+  $('#ttl').textContent = `이사존 · ${shName()}`;
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  let j; try { j = await rpc('mobile_house_list', {p_shipper:S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">연결 실패 — ${esc(e.message)}</div>`; return; }
+  if(S.tab !== 'in') return;
+  const rows = j.rows || [], col = s => ({'대기':'#16a34a','풀기중':'#f59e0b','등록':'#f59e0b','실패':'#dc2626'})[s] || '#9ca3af';
+  $('#app').innerHTML = `<div class="row"><b style="flex:1">🏠 이사존 (09-00-00-00) — 파렛트 장부</b><button class="lnk" id="rf">새로고침</button></div>
+    <div class="mut sm" style="margin-bottom:8px">재고 탭에서 칸을 검색해 "이사 등록"으로 파렛트를 뜹니다.<br>풀 때는 파렛트를 누르고 목적지만 입력하면 전량이 나갑니다.</div>`
+    + (rows.map((b, i) => `<details class="card"><summary><div class="row"><span class="circ" style="background:${col(b.status)}">${esc(b.pallet_no)}</span><div style="flex:1">
+      <b>${dayTag(b.created_at)}파렛트 ${esc(b.pallet_no)} — ${esc(b.src_loc)} 에서</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${esc(b.total_qty)}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div></div></div></summary>
+      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div><b>${esc(l.qty)}개</b></div>`).join('')}
+      ${b.status === '대기' ? `<button class="pri" data-rel="${i}" style="width:100%;margin-top:8px">파렛트 ${esc(b.pallet_no)} 풀기 (새 자리로)</button>` : ''}</div></details>`).join('')
+      || '<p class="mut" style="text-align:center;padding:30px">대기 중인 파렛트가 없습니다</p>');
+  $('#rf').onclick = viewHouse;
+  $('#app').querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => houseReleaseSheet(rows[+btn.dataset.rel], viewHouse));
+}
+function houseReleaseSheet(b, onDone){
+  openSheet(`<h3>📤 파렛트 ${esc(b.pallet_no)} 풀기</h3><div>${esc(b.src_loc)} 에서 뜬 ${esc(b.n_item)}품목 ${esc(b.total_qty)}개</div>
+    <label>새 자리 로케이션 — 다 입력되면 바로 이동 (Q칸 불가)</label><input id="to" placeholder="01020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="pri" id="send" style="width:100%;margin-top:12px">전량 풀기 요청</button><div class="err" id="er"></div>`);
+  let busy = false, timer = null;
+  setTimeout(() => $('#to') && $('#to').focus(), 50);
+  const submit = async () => {
+    const dest = normLoc($('#to').value), er = $('#er');
+    if(!locLike(dest)) { er.textContent = '목적지 로케이션을 끝까지 입력하세요'; return; }
+    if(dest.startsWith('Q')) { er.textContent = 'Q칸으로는 풀 수 없습니다 (1칸 1품목)'; return; }
+    const we = destWarehouseErr(dest); if(we) { er.textContent = we; return; }
+    if(busy) return; busy = true; $('#send').disabled = true; er.textContent = '';
+    try { if(await locMissing(dest)) { er.textContent = `${dest} — WMS 에 없는 칸입니다. 로케이션을 다시 확인하세요`; return; }
+      await rpc('mobile_house_release', {p_shipper:S.shipper, p_id:b.id, p_to_loc:dest});
+      closeSheet(); toast(`파렛트 ${b.pallet_no} 풀기 접수 — 곧 전산이 ${dest} 로 이동됩니다`); onDone && onDone(); }
+    catch(e){ er.textContent = e.message; }
+    finally { busy = false; if($('#send')) $('#send').disabled = false; }
+  };
+  $('#send').onclick = submit;
+  $('#to').oninput = e => { clearTimeout(timer); if(!locFilled(e.target.value) || busy) return; timer = setTimeout(() => { if(locFilled($('#to').value) && !busy) submit(); }, 250); };
+}
+
+// ════════════ QPS 보충 내역 (앱 QpsTab) ════════════
+function viewQps(){
+  $('#ttl').textContent = 'QPS 보충 내역';
+  $('#app').innerHTML = `<div class="row"><input id="ql" placeholder="Q1020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button id="qr" ${S.qpsLoc?'':'disabled'}>다시 조회</button></div>
+    <div class="mut sm">QPS 로케이션 — 다 입력되면 바로 조회</div><div id="qo"></div>`;
+  const hm = t => { const x = String(t || ''); return x.length >= 16 ? x.slice(11, 16) : x; };
+  const load = async again => {
+    const l = again || normLoc($('#ql').value); if(!l) return;
+    if(!l.startsWith('Q')) { $('#qo').innerHTML = `<div class="err">QPS 칸이 아닙니다: ${esc(l)} (Q 로 시작하는 칸을 찍어 주세요)</div>`; $('#ql').value = ''; return; }
+    $('#qo').innerHTML = '<p class="mut">조회 중…</p>';
+    try { const j = await rpc('mobile_qps_inflow', {p_loc:l}); S.qpsLoc = l; $('#qr').disabled = false;
+      const rows = j.rows || [], stock = j.stock || [], tot = rows.reduce((a, x) => a + I(x.qty), 0), unit = rows.length ? I(rows[0].unit_per_box) : 0;
+      const upd = String(j.updated_at || '').replace('T', ' ');
+      $('#qo').innerHTML = `<div class="big" style="margin:8px 0">${esc(l)}  ·  오늘 보충 ${rows.length}줄  ·  합계 ${q3(tot, unit)}</div>`
+        + (rows.length ? '' : '<p class="mut">오늘 이 칸으로 들어온 보충이 없습니다</p>')
+        + rows.map(x => { const lab = x.label ? String(x.label) : (I(x.round_no) > 0 ? `${I(x.round_no)}차` : '작업지 없음'), none = !lab.endsWith('차');
+          return `<div class="card row" style="align-items:flex-start"><span class="badge ${none ? 'none' : ''}">${none ? '작업지<br>없음' : esc(lab)}</span><div style="flex:1">
+            <b>${esc(x.from_loc)}  →  ${q3(x.qty, x.unit_per_box)}</b><div class="sm">${esc(x.item_name)}<br>LOT ${esc(x.lot)}  ·  유통 ${esc(x.valid_date)}<br>${hm(x.moved_at)}  ·  ${esc(x.who)}  ·  ${esc(x.kind || '')} ${esc(x.move_no)}  ·  ${esc(x.shipper)}</div></div></div>`; }).join('')
+        + `<hr><b>지금 이 칸 재고</b>` + (stock.length ? stock.map(s => `<div class="sm" style="padding:3px 0">${esc(plainName(s))}  ·  LOT ${esc(s.lot)}  ·  재고 ${q3(s.qty, s.unit_per_box)}  ·  ${holdTag(s) ? `<span class="holdT">${esc(holdTag(s))}</span>` : `가용 ${I(s.avail)}`}</div>`).join('') : '<div class="mut">재고 없음</div>')
+        + `<div class="mut" style="font-size:11px;margin-top:10px">보충 기준 ${upd ? hm(upd) : '-'} (1분마다 갱신)  ·  차수 = 보충 작업지 차수 · 작업지 없음 = WMS 에서 직접 한 이동 등</div>`;
+    } catch(e){ $('#qo').innerHTML = `<div class="err">연결 실패 — ${esc(e.message)}</div>`; }
+    $('#ql').value = ''; $('#ql').focus();
+  };
+  $('#ql').oninput = e => { if(locFilled(e.target.value)) load(); };
+  $('#ql').onkeydown = e => { if(e.key === 'Enter') load(); };
+  $('#qr').onclick = () => S.qpsLoc && load(S.qpsLoc);
+  if(S.qpsLoc) load(S.qpsLoc); else $('#qo').innerHTML = '<p class="mut" style="text-align:center;padding:30px">QPS 칸을 찍으면 오늘 그 칸으로<br>어디서 몇 개 보충됐는지 보여 줍니다</p>';
+}
+
+// ════════════ 한도 (앱 QLimitTab — 관리자 + Q칸 마스터 화주) ════════════
+async function viewLimit(){
+  $('#ttl').textContent = '📏 QPS 최대 한도';
+  $('#app').innerHTML = `<b>📏 QPS 최대 한도 (관리자)</b><div class="mut sm">실물 보고 품목별 최대 보관량을 정합니다 — 보충 산정이 (잔여+보충)이 한도를 넘지 않게 깎습니다.</div>
+    <div class="row" style="margin-top:10px"><input id="lq" type="search" placeholder="상품코드 · 상품명 · Q칸 로케이션 검색" value="${esc(S.limQ || '')}" autocomplete="off" autocorrect="off" spellcheck="false"><button id="lg">찾기</button></div>
+    <div id="lf"></div><hr><div id="ll"><p class="mut">불러오는 중…</p></div>`;
+  let limits = [], found = [];
+  const limitOf = it => { const l = limits.find(x => String(x.item_code) === it); return l ? I(l.max_qty) : 0; };
+  const drawF = () => { $('#lf').innerHTML = found.map((f, i) => `<div class="card sc" data-f="${i}"><div class="row"><div style="flex:1"><div style="font-size:14px">${esc(f.item_code)} · ${esc(f.item_name)}</div>
+      <div class="mut">${f.qloc ? `Q칸 ${esc(f.qloc)}(${esc(f.qkind || '')}) · ` : ''}재고 ${q3(f.qty, f.unit_per_box)}${limitOf(f.item_code) > 0 ? ` · 한도 ${limitOf(f.item_code)}개` : ' · 한도 없음'}</div></div><span>✎</span></div></div>`).join('');
+    $('#lf').querySelectorAll('[data-f]').forEach(c => c.onclick = () => { const f = found[+c.dataset.f]; qlimitSheet(f.item_code, f.item_name, I(f.unit_per_box), limitOf(f.item_code), loadLimits); }); };
+  const loadLimits = async () => {
+    try { const j = await rpc('mobile_qlimit_list', {}); limits = j.rows || []; } catch(e){}
+    if(S.tab !== 'limit' || !$('#ll')) return;
+    $('#ll').innerHTML = `<b>설정된 한도 ${limits.length}건</b>` + (limits.length ? limits.map((l, i) => `<div class="card sc" data-l="${i}"><div class="row"><div style="flex:1"><div style="font-size:14px">${esc(l.item_code)} · ${esc(l.item_name)}</div>
+      <div class="mut">한도 ${q3(l.max_qty, l.unit_per_box)} · ${esc(l.set_by)} ${esc(String(l.ts || '').replace('T', ' ').slice(0, 16))}</div></div><span>✎</span></div></div>`).join('') : '<p class="mut">아직 설정된 한도가 없습니다</p>');
+    $('#ll').querySelectorAll('[data-l]').forEach(c => c.onclick = () => { const l = limits[+c.dataset.l]; qlimitSheet(l.item_code, l.item_name, I(l.unit_per_box), limitOf(String(l.item_code)), loadLimits); });
+    drawF();
+  };
+  const search = async () => {
+    const q = S.limQ = $('#lq').value.trim(); if(!q){ found = []; drawF(); return; }
+    $('#lf').innerHTML = '<p class="mut">찾는 중…</p>';
+    try { const r = await rpc('mobile_stock', {p_shipper:S.shipper, p_bu:'ALL', p_query:q, p_limit:300});
+      let rq = null; try { rq = await rpc('mobile_qcell', {p_query:q}); } catch(e){}
+      const m = {};
+      (r.rows || []).forEach(x => { const k = String(x.item_code);
+        const t = m[k] = m[k] || {item_code:k, item_name: String(x.item_name).split(' ⏳')[0].split(' 🔄')[0], unit_per_box: I(x.unit_per_box), qty: 0};
+        const nm = String(x.item_name); if(!nm.includes('⏳') && !nm.includes('🔄')) t.qty += I(x.qty);
+        if(I(t.unit_per_box) <= 0) t.unit_per_box = I(x.unit_per_box); });
+      ((rq && rq.rows) || []).forEach(c => { const k = String(c.item_code);
+        const t = m[k] = m[k] || {item_code:k, item_name: String(c.item_name), unit_per_box: I(c.unit_per_box), qty: 0};
+        t.qloc = String(c.loc); t.qkind = String(c.kind); });
+      found = Object.values(m).sort((a, b) => a.item_code.localeCompare(b.item_code)); drawF();
+    } catch(e){ $('#lf').innerHTML = `<div class="err">연결 실패 — ${esc(e.message)}</div>`; }
+  };
+  $('#lg').onclick = search; $('#lq').onkeydown = e => { if(e.key === 'Enter') { e.target.blur(); search(); } };
+  await loadLimits(); if(S.limQ) search();
+}
+function qlimitSheet(item, name, unit, cur, onDone){
+  openSheet(`<h3>📏 ${esc(item)}</h3><div class="mut">${esc(name)}</div><div style="margin-top:4px">${cur > 0 ? `현재 한도 ${q3(cur, unit)}` : '현재 한도 없음'}</div>
+    ${unit > 1 ? qtyInputs(unit, '', null) : qtyInputs(unit, '최대 보관량 (개) — 0 = 해제 · 보충이 이 총량을 넘지 않게 됩니다', cur > 0 ? cur : null)}
+    <button class="pri" id="send" style="width:100%;margin-top:12px">저장</button><div class="err" id="er"></div>`);
+  if(unit > 1 && cur > 0){ $('#qb').value = Math.floor(cur/unit); $('#qe').value = cur % unit ? cur % unit : ''; }   // 기존 한도를 미리 채움
+  const upd = () => { const c = qtyRead(unit);
+    if(unit > 1) $('#qsum').innerHTML = c == null ? '박스나 낱개를 입력하세요 — 이 총량을 넘지 않게 보충합니다' : c === 0 ? '= 0개 → 한도 <b>해제</b>' : `<b>= 최대 보관량 총 ${c}개</b>`;
+    $('#send').disabled = c == null; $('#send').textContent = c === 0 ? '한도 해제' : '저장'; };
+  document.querySelectorAll('#qb,#qe,#qt').forEach(x => x.oninput = upd); upd();
+  setTimeout(() => { const i = $('#qb') || $('#qt'); i && i.focus(); }, 50);
+  $('#send').onclick = async () => { const v = qtyRead(unit); if(v == null) return; $('#send').disabled = true;
+    try { await rpc('mobile_qlimit', {p_item:item, p_limit:v});
+      closeSheet(); toast(v > 0 ? `${item} 한도 ${q3(v, unit)} 저장 — 보충이 이 총량을 넘지 않습니다` : `${item} 한도 해제`); onDone && onDone(); }
+    catch(e){ $('#er').textContent = e.message; if($('#send')) $('#send').disabled = false; } };
+}
+
+// ════════════ 설정 (앱 SettingsTab) ════════════
 function viewSet(){
   $('#ttl').textContent = '설정';
-  $('#app').innerHTML = `<div class="card"><div class="big">${esc(S.name)}</div><div class="mut">${esc(S.user)}</div>
-    <label>화주</label><select id="sh">${S.shippers.map(x => `<option value="${esc(x.key)}" ${x.key===S.shipper?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
-    <div style="margin-top:14px"><button class="dan" id="lo">로그아웃</button></div></div>`;
-  $('#sh').onchange = e => { S.shipper = e.target.value; LS.s('shipper', S.shipper); S.date = ''; toast(`${shName()}로 바꿈`); };
+  const f = F(), canSh = isAdmin() || S.shipperSwitch, canWh = isAdmin() && !S.whLocked;
+  $('#app').innerHTML = `<div class="card"><div class="big">${esc(S.name)} (${esc(S.user)})</div><div class="mut">현재 로그인 작업자 — 모든 이동에 기록됩니다</div>
+    <div class="mut sm" style="margin-top:4px">${esc(S.url)}</div></div>
+    <div class="card"><label style="margin-top:0">🏢 화주 — ${esc(shName())}</label>
+    <select id="sh" ${canSh ? '' : 'disabled'}>${S.shippers.map(x => `<option value="${esc(x.key)}" ${x.key===S.shipper?'selected':''}>${esc(x.name)}  ·  ${esc(x.off_bu)}/${esc(x.on_bu)}  ·  입고존 ${esc(x.inbound_zone)}</option>`).join('')}</select>
+    <div class="mut">입고존 ${esc(f.inZone)} · 오프 ${esc(f.offBu)} · 온 ${esc(f.onBu)}${canSh ? '' : '  (이 계정은 바꿀 수 없음)'}</div></div>
+    ${noWonsam() ? '' : `<div class="card"><label style="margin-top:0">🏭 창고${S.whLocked ? '  (계정 지정)' : ''}</label>
+      <select id="wh" ${canWh ? '' : 'disabled'}><option value="main" ${S.warehouse==='main'?'selected':''}>용인창고 (본사)</option><option value="wonsam" ${S.warehouse==='wonsam'?'selected':''}>원삼창고 (AA~ZZ 구역)</option></select>
+      <div class="mut">${S.warehouse === 'wonsam' ? '목적지 = 원삼 구역(AA~ZZ) 칸만' : '목적지 = 본사 칸(숫자/Q/BP)'}${isAdmin() ? '' : '  (변경은 관리자만)'}</div></div>`}
+    <div class="card"><div class="sw" style="margin-top:0"><input type="checkbox" id="hm" ${S.house ? 'checked' : ''}><div><b>🏠 이사 모드</b><div class="mut">켜면 입고존 탭이 이사존으로 바뀌고, 재고 탭의 칸 통째 이동이 "이사 등록(09 대기 + 파렛트 번호)"이 됩니다</div></div></div></div>
+    <div class="card mut">웹판 — 안드로이드 앱 0.2.46 기능과 같은 서버 함수를 씁니다. 새로 고치면 최신판입니다.</div>
+    <button class="dan" id="lo" style="width:100%">로그아웃 (작업자 바꾸기)</button>`;
+  $('#sh').onchange = e => { S.shipper = e.target.value; LS.s('shipper', S.shipper); S.date = ''; S.stk = S.adj = null; S.qpsLoc = '';
+    renderNav(); toast(`${shName()} 로 전환했습니다 — 전 탭이 이 화주 기준으로 동작합니다`); go('set'); };
+  if($('#wh')) $('#wh').onchange = e => { S.warehouse = e.target.value; LS.s('warehouse', S.warehouse);
+    toast(S.warehouse === 'wonsam' ? '원삼창고 모드 — 목적지는 원삼 구역(AA~ZZ) 칸만 받습니다' : '용인창고 모드 — 원삼 구역 칸은 목적지로 막습니다'); viewSet(); };
+  $('#hm').onchange = e => { S.house = e.target.checked; LS.s('house_mode', S.house ? '1' : ''); renderNav(); go('set'); };
   $('#lo').onclick = () => { LS.s('pin', ''); S.pin = ''; viewSetup(); };
 }
 
