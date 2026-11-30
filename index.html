@@ -425,7 +425,7 @@ async function openOrder(d, w, no, fromQR=false){
     const ph = [], sent = {n:0}; let batch = null;
     if($('#ph')) bindPhotos(ph);
     if($('#done')) $('#done').onclick = async e => {
-      if(!confirm(`${r.receiver}\n이 오더를 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
+      if(!S.qrQuick && !confirm(`${r.receiver}\n이 오더를 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
       const b = e.target; b.disabled = true; batch = batch || newBatch();
       try { await sendPhotos(ph, batch, w, no, b, sent); b.textContent = '완료 보내는 중';
         const j = await rpc('mobile_ob_done', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch});
@@ -433,7 +433,7 @@ async function openOrder(d, w, no, fromQR=false){
       } catch(x){ b.disabled = false; b.textContent = '출고완료'; $('#er').textContent = '연결 실패 — 다시 눌러 주세요 (' + x.message + ')'; }
     };
     if($('#work')) $('#work').onclick = async () => {
-      if(!confirm(`${r.receiver}\n\n작업장으로 간 것으로 표시합니다.\n출고완료는 아닙니다(사진·메일 없음).\n실제로 나갈 때 [출고완료]를 눌러 주세요.`)) return;
+      if(!S.qrQuick && !confirm(`${r.receiver}\n\n작업장으로 간 것으로 표시합니다.\n출고완료는 아닙니다(사진·메일 없음).\n실제로 나갈 때 [출고완료]를 눌러 주세요.`)) return;
       try { await rpc('mobile_ob_work', {p_shipper:S.shipper, p_keys:`${no}|${w}`, p_batch:'W'+newBatch()}); toast('작업장으로 표시'); openOrder(d, w, no); }
       catch(x){ $('#er').textContent = x.message; }
     };
@@ -444,6 +444,25 @@ async function openOrder(d, w, no, fromQR=false){
     if($('#undo')) $('#undo').onclick = () => { const s = r.done.mail === '보냄' || r.done.mail === '보내는중';
       undo(r.done, `출고완료 되돌리기\n${r.receiver}\n출고완료 표시를 지웁니다(기록은 남음).${s?'\n이미 보낸 메일은 거둘 수 없습니다.':I(r.done.photos)>0?'\n아직 안 보낸 사진은 지웁니다.':''}`); };
     if($('#undoW')) $('#undoW').onclick = () => undo(r.work, `작업장 되돌리기\n${r.receiver}\n\n작업장 표시를 지웁니다(기록은 남음).`);
+    // 1130 사용자 "qr 딱 찍으면 그냥 완료 / 사진첨부 / 작업장 이렇게 고를수있는게 뜨면" — QR 로 열면 세 버튼 창이 바로 뜬다(누른 게 곧 확인)
+    S.qrQuick = false;
+    const pick = () => {
+      if(!$('#done')) return;
+      openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${ph.length?` · 사진 ${ph.length}장 골라 둠`:''}</div>
+        <button class="pri" id="qD" style="width:100%;margin-top:12px;padding:16px;font-size:18px">✅ 출고완료${ph.length?` (사진 ${ph.length}장)`:' (사진 없음)'}</button>
+        <button id="qP" style="width:100%;margin-top:8px;padding:16px;font-size:18px">📷 사진 ${ph.length?'더 ':''}첨부</button>
+        ${$('#work')?'<button id="qW" style="width:100%;margin-top:8px;padding:16px;font-size:18px">🛠 작업장으로 감</button>':''}
+        <button class="lnk" id="qX" style="width:100%;margin-top:8px">닫기(화면 보기)</button>`);
+      $('#qD').onclick = () => { closeSheet(); S.qrQuick = true; $('#done').click(); S.qrQuick = false; };
+      $('#qP').onclick = () => { closeSheet(); $('#ph').click(); };
+      if($('#qW')) $('#qW').onclick = () => { closeSheet(); S.qrQuick = true; $('#work').click(); S.qrQuick = false; };
+      $('#qX').onclick = closeSheet;
+    };
+    if(fromQR && $('#done')) {
+      const old = $('#ph').onchange;
+      $('#ph').onchange = e => { old(e); if(ph.length) pick(); };   // 사진 고르면 다시 세 버튼(완료에 장수 표시)
+      pick();
+    }
   } catch(e){ $('#app').innerHTML = `<button id="back">‹ 목록</button><div class="err">${esc(e.message)}</div>`; $('#back').onclick = () => go('out'); }
 }
 
