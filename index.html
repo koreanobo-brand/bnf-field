@@ -213,7 +213,7 @@ async function login(){
   $('#nav').hidden = false;
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
   if(Q.get('r')) { S.shipper = Q.get('s') || S.shipper; return openFromQR(Q.get('d'), Q.get('r')); }
-  if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
+  if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; S.qrKind = x.k || ''; return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
   if(Q.get('cc')) { if(S.shippers.find(x => x.key === 'manyo')) S.shipper = 'manyo'; return viewCC(Q.get('cc'), I(Q.get('p'))); }
   go(S.tab);
 }
@@ -339,8 +339,9 @@ async function viewOut(){
   const dates = (j.dates || []).map(d => `<button data-d="${d.out_date}" class="${d.out_date===j.date?'on':''}">${d.out_date.slice(5)} · ${d.n}건${I(d.b2c_n)>0?` (+B2C ${I(d.b2c_n)})`:''}</button>`).join('');
   const groups = {}; const singles = [];
   rows.forEach(r => r.grp ? (groups[r.grp] = groups[r.grp] || []).push(r) : singles.push(r));
-  const st = r => r.done ? `<span class="pill ok">✅ ${r.done.wms?'':'완료 '}${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
-              : r.work ? `<span class="pill w">🛠 작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">⬜ 미완료</span>`;
+  const dep = r => r.depart ? ` <span class="pill ok">🚚 출발 ${esc(r.depart.at.slice(6))}</span>` : '';
+  const st = r => dep(r) + (r.done ? `<span class="pill ok">✅ ${r.done.wms?'':'완료 '}${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
+              : r.work ? `<span class="pill w">🛠 작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">⬜ 미완료</span>`);
   const tot = rows.reduce((a,r)=>a+I(r.qty),0), plt = rows.reduce((a,r)=>a+I(r.plt),0);
   const doneN = rows.filter(r => r.done).length, workN = rows.filter(r => !r.done && r.work).length;
   let h = `<div class="dates">${dates}</div>
@@ -454,6 +455,24 @@ async function openOrder(d, w, no, fromQR=false){
     if($('#undoW')) $('#undoW').onclick = () => undo(r.work, `작업장 되돌리기\n${r.receiver}\n\n작업장 표시를 지웁니다(기록은 남음).`);
     // 1130 사용자 "qr 딱 찍으면 그냥 완료 / 사진첨부 / 작업장 이렇게 고를수있는게 뜨면" — QR 로 열면 세 버튼 창이 바로 뜬다(누른 게 곧 확인)
     S.qrQuick = false;
+    if(r.depart) $('#hd').insertAdjacentHTML('afterend', `<div class="card"><div class="row"><b style="flex:1;color:var(--ok)">🚚 차량 출발 · ${esc(r.depart.by)} · ${esc(r.depart.at)}</b><button class="lnk" id="undoD">되돌리기</button></div></div>`);
+    if($('#undoD')) $('#undoD').onclick = async () => { if(!confirm(`${r.receiver}
+차량 출발 표시를 지웁니다.`)) return;
+      try { await rpc('mobile_ob_depart', {p_shipper:S.shipper, p_keys:`${no}|${w}`, p_undo:true}); toast('출발 되돌림'); openOrder(d, w, no); } catch(e){ toast(e.message); } };
+    // 1130 사용자 "명세서 qr 은 찍으면 차량 출발신호로 등록" — 명세서 QR 로 열면 출발 버튼 하나
+    if(fromQR && S.qrKind === '명세서') {
+      S.qrKind = '';
+      if(!r.depart) {
+        openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개 · 거래명세서 QR</div>
+          <button class="pri" id="qG" style="width:100%;margin-top:12px;padding:18px;font-size:19px">🚚 차량 출발</button>
+          <button class="lnk" id="qX" style="width:100%;margin-top:8px">닫기(화면 보기)</button>`);
+        $('#qG').onclick = async () => { $('#qG').disabled = true;
+          try { await rpc('mobile_ob_depart', {p_shipper:S.shipper, p_keys:`${no}|${w}`}); closeSheet(); toast('차량 출발 등록'); openOrder(d, w, no); }
+          catch(e){ $('#qG').disabled = false; toast(e.message); } };
+        $('#qX').onclick = closeSheet;
+      } else toast('이미 출발 등록된 건입니다');
+      return;
+    }
     const pick = () => {
       if(!$('#done')) return;
       openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${ph.length?` · 사진 ${ph.length}장 골라 둠`:''}</div>
@@ -1033,6 +1052,13 @@ function viewSet(){
   $('#lo').onclick = () => { LS.s('pin', ''); S.pin = ''; viewSetup(); };
 }
 
+// 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
+const WEB_VER = '1130123711';
+(async () => { try {
+  const t = await (await fetch(location.href, {cache:'reload'})).text();
+  const m = t.match(/const WEB_VER = '(\d+)'/);
+  if(m && m[1] !== WEB_VER && sessionStorage.getItem('verTried') !== m[1]) { sessionStorage.setItem('verTried', m[1]); location.reload(); }
+} catch(e){} })();
 (async () => {
   if(!S.key || !S.user || !S.pin) return viewSetup();
   try { await login(); } catch(e){ viewSetup(e.message); }
