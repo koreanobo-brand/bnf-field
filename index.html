@@ -213,7 +213,7 @@ async function login(){
   $('#nav').hidden = false;
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
   if(Q.get('r')) { S.shipper = Q.get('s') || S.shipper; return openFromQR(Q.get('d'), Q.get('r')); }
-  if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; S.qrKind = x.k || ''; return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
+  if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; S.qrKind = x.k || ''; if(x.k === '작업장행') { S.qrKind = ''; history.replaceState(null, '', location.pathname); return viewWS(x.r, true); } return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
   if(Q.get('cc')) { if(S.shippers.find(x => x.key === 'manyo')) S.shipper = 'manyo'; return viewCC(Q.get('cc'), I(Q.get('p'))); }
   go(S.tab);
 }
@@ -242,6 +242,76 @@ function go(t){
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab.k));
   window.scrollTo(0, 0);
   tab.f();
+}
+
+// ════════════ 작업장행 QR (1130 사용자 "작업장 가는것도 qr 로 처리하면 편하겠다") ════════════
+// 작업장으로 가는 묶음 = 표 한 장(서버 ws_send · PC 도구 작업장행QR.py 가 올림). QR 을 찍으면 큰 버튼: 안 보낸 줄이 있으면 [작업장 보냄], 보낸 줄이 있으면 [작업장 받음].
+// 줄을 누르면 그 줄만(파렛트 하나씩) · 수량 다름 · 되돌리기. ★WMS 재고는 안 움직인다 — 기록만 남는다(서버 ws_log).
+async function viewWS(id, fromQR){
+  closeSheet(); clearInterval(S.reqTimer);
+  S.tab = 'out'; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === 'out'));
+  $('#ttl').textContent = '작업장행';
+  const m = $('#app'); m.innerHTML = '<p class="mut" style="padding:20px;text-align:center">불러오는 중…</p>';
+  let j; try { j = await rpc('mobile_ws_get', {p_id:String(id)}); }
+  catch(e){ m.innerHTML = `<button id="back">‹ 목록</button><p class="err" style="padding:20px">${esc(e.message)}</p>`; $('#back').onclick = () => go('out'); return; }
+  const qtyOf = x => `${I(x.box) ? n(x.box) + '박스' : ''}${I(x.ea) ? (I(x.box) ? ' · ' : '') + n(x.ea) + '개' : ''}`;
+  const sure = msg => { if(fromQR){ fromQR = false; return true; } return confirm(msg); };   // QR 로 연 첫 누름은 누른 게 곧 확인
+  const mark = async (step, seqs, box, memo) => {
+    try { const r = await rpc('mobile_ws_mark', {p_id:String(j.id), p_step:step, p_seqs:(seqs || []).join(','), p_box:(box ?? null), p_memo:memo || ''});
+      j.lines = r.lines || j.lines; closeSheet(); toast(r.n ? `${step} ${r.n}줄` : '이미 되어 있습니다'); draw(); }
+    catch(e){ toast(e.message); }
+  };
+  const draw = () => {
+    const L = j.lines || [], un = L.filter(x => !x.sent), wait = L.filter(x => x.sent && !x.recv);
+    const nS = L.length - un.length, nR = L.filter(x => x.recv).length, nD = L.filter(x => x.recv && x.recv.diff).length;
+    const box = L.reduce((a, x) => a + I(x.box), 0), all = L.length > 0 && nR === L.length;
+    const B = 'width:100%;padding:18px;font-size:19px';
+    const btns = `${un.length ? `<button class="pri" id="wsS" style="${B}">🛠 작업장 보냄 (${un.length === L.length ? '전부' : `남은 ${un.length}줄`})</button>` : ''}
+      ${wait.length ? `<button class="${un.length ? '' : 'pri'}" id="wsR" style="${B}${un.length ? ';margin-top:8px' : ''}">📥 작업장 받음 (${wait.length === L.length ? '전부 맞음' : `보낸 ${wait.length}줄 맞음`})</button>` : ''}
+      ${un.length && !wait.length ? `<button class="lnk" id="wsX" style="width:100%;margin-top:8px">보냄이 안 찍혔지만 작업장이 받았음</button>` : ''}`;
+    const line = x => {
+      const st = x.recv ? (x.recv.diff ? `<span class="pill hold">✏️ 다름 · 실제 ${I(x.recv.box)}박스${x.recv.memo ? ' · ' + esc(x.recv.memo) : ''} · ${esc(x.recv.by)} ${esc(x.recv.at)}</span>`
+                                       : `<span class="pill ok">📥 받음 ${esc(x.recv.by)} ${esc(x.recv.at)}</span>`)
+               : x.sent ? `<span class="pill w">🛠 보냄 ${esc(x.sent.by)} ${esc(x.sent.at)}</span>` : `<span class="pill">⬜ 준비</span>`;
+      return `<div class="card" data-seq="${x.seq}" style="cursor:pointer${x.recv ? ';opacity:.75' : ''}"><div class="row"><b style="flex:1">${x.kind === '부자재' ? '📦 부자재' : esc(x.loc)}</b><b>${qtyOf(x)}</b></div>
+        <div>${esc(x.name)}</div><div class="mut">${[x.item_code, x.lot ? 'LOT ' + x.lot : '', x.valid, x.memo].filter(Boolean).map(esc).join(' · ')}</div>
+        <div style="margin-top:4px">${st}${x.sent && x.sent.memo ? ` <span class="mut sm">${esc(x.sent.memo)}</span>` : ''}</div></div>`;
+    };
+    m.innerHTML = `<button id="back">‹ 목록</button>
+      <div class="card" style="margin-top:10px"><div class="big">🛠 ${esc(j.title)}</div>
+        <div class="mut">${j.due ? '출고 ' + esc(String(j.due).slice(5)) + ' · ' : ''}${L.length}줄 · ${n(box)}박스${j.ref ? ' · ' + esc(j.ref) : ''}${j.test ? ' · 시험 표' : ''}</div>
+        <div style="margin-top:4px"><span class="pill ${nS === L.length ? 'ok' : nS ? 'w' : ''}">🛠 보냄 ${nS}/${L.length}</span> <span class="pill ${all ? 'ok' : nR ? 'w' : ''}">📥 받음 ${nR}/${L.length}</span>${nD ? ` <span class="pill hold">다름 ${nD}</span>` : ''}</div>
+        <div class="mut sm" style="margin-top:6px">WMS 재고는 안 움직입니다 · 기록만 남습니다</div></div>
+      ${all ? '<div class="card" style="color:var(--ok);font-weight:600">✅ 작업장이 전부 받았습니다</div>' : `<div class="card">${btns}</div>`}
+      <div class="mut sm" style="margin:4px 2px 8px">줄을 누르면 그 줄만 따로 할 수 있습니다(하나씩 보냄·받음 · 수량 다름 · 되돌리기)</div>
+      ${L.map(line).join('')}`;
+    $('#back').onclick = () => go('out');
+    if($('#wsS')) $('#wsS').onclick = () => { if(sure(`${j.title}\n\n${un.length}줄을 작업장으로 보낸 것으로 적습니다.\nWMS 재고는 그대로입니다.`)) mark('보냄', un.map(x => x.seq)); };
+    if($('#wsR')) $('#wsR').onclick = () => { if(sure(`${j.title}\n\n보낸 ${wait.length}줄을 작업장이 맞게 받은 것으로 적습니다.\n수량이 다른 줄은 그 줄을 눌러 [수량 다름]으로 적어 주세요.`)) mark('받음', wait.map(x => x.seq)); };
+    if($('#wsX')) $('#wsX').onclick = () => { fromQR = false; if(confirm(`${j.title}\n\n[작업장 보냄]이 안 찍힌 ${un.length}줄을 작업장이 받은 것으로 적습니다.\n('보냄 안 찍음'이라고 같이 남습니다)`)) mark('받음', un.map(x => x.seq)); };
+    m.querySelectorAll('[data-seq]').forEach(c => c.onclick = () => {
+      const x = L.find(y => String(y.seq) === c.dataset.seq); if(!x) return;
+      fromQR = false;
+      const b = 'width:100%;margin-top:8px;padding:16px;font-size:18px';
+      openSheet(`<h3>${x.kind === '부자재' ? '부자재' : esc(x.loc)} · ${esc(x.name)}</h3><div class="mut">${qtyOf(x)}${x.memo ? ' · ' + esc(x.memo) : ''}</div>
+        ${!x.sent ? `<button class="pri" id="lS" style="${b}">🛠 이 줄 보냄</button>` : ''}
+        ${!x.recv ? `<button class="${x.sent ? 'pri' : ''}" id="lR" style="${b}">📥 이 줄 받음 (맞음)</button>` : ''}
+        <button id="lD" style="${b}">✏️ 받은 수량이 다름</button>
+        ${x.sent || x.recv ? `<button class="dan" id="lU" style="${b}">되돌리기 (${x.recv ? '받음' : '보냄'} 지움)</button>` : ''}
+        <button class="lnk" id="lX" style="width:100%;margin-top:8px">닫기</button>`);
+      if($('#lS')) $('#lS').onclick = () => mark('보냄', [x.seq]);
+      if($('#lR')) $('#lR').onclick = () => mark('받음', [x.seq]);
+      $('#lD').onclick = () => {
+        const v = prompt(`실제로 받은 박스 수를 적어 주세요\n(표에는 ${I(x.box)}박스)`); if(v === null) return;
+        const k = parseInt(v, 10); if(isNaN(k) || k < 0) return toast('숫자를 적어 주세요');
+        const memo = prompt('메모 (없으면 비워 두세요)'); if(memo === null) return;
+        mark('다름', [x.seq], k, memo);
+      };
+      if($('#lU')) $('#lU').onclick = () => { if(confirm(`${x.kind === '부자재' ? x.name : x.loc}\n\n${x.recv ? '받음' : '보냄'} 표시를 지웁니다(기록은 남음).`)) mark('되돌림', [x.seq]); };
+      $('#lX').onclick = closeSheet;
+    });
+  };
+  draw();
 }
 
 // ════════════ 재고조사표 QR (1130 사용자 "재고조사표 QR도 시작해") ════════════
@@ -369,6 +439,11 @@ async function viewOut(){
   if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜에 거래처(B2B) 출고가 없습니다.<br>위 날짜에서 다른 날을 골라보세요.</p>';
   $('#app').innerHTML = h;
   $('#rf').onclick = viewOut;
+  // 1130 작업장행 — 안 끝난 표를 날짜 줄 바로 아래에(없거나 서버가 옛 판이면 조용히 넘어감)
+  rpc('mobile_ws_list', {p_shipper:S.shipper}).then(w => { const ws = w.rows || []; if(S.tab !== 'out' || !ws.length || !$('#app .dates') || $('#app [data-ws]')) return;
+    $('#app .dates').insertAdjacentHTML('afterend', ws.map(x => `<div class="card" data-ws="${x.id}" style="cursor:pointer;border-color:var(--warn)"><div class="row"><div style="flex:1"><div class="big">🛠 작업장행 · ${esc(x.title)}</div>
+      <div class="mut">${x.due ? '출고 ' + esc(String(x.due).slice(5)) + ' · ' : ''}${n(x.box)}박스 · 보냄 ${I(x.sent)}/${I(x.n)} · 받음 ${I(x.recv)}/${I(x.n)}</div></div><span>›</span></div></div>`).join(''));
+    $('#app').querySelectorAll('[data-ws]').forEach(c => c.onclick = () => viewWS(c.dataset.ws)); }).catch(() => {});
   $('#app').querySelectorAll('.dates button').forEach(b => b.onclick = () => { S.date = b.dataset.d; viewOut(); });
   $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no));
   $('#app').querySelectorAll('[data-g]').forEach(c => c.onclick = () => openGroup(c.dataset.g));
@@ -453,6 +528,19 @@ async function openOrder(d, w, no, fromQR=false){
     if($('#undo')) $('#undo').onclick = () => { const s = r.done.mail === '보냄' || r.done.mail === '보내는중';
       undo(r.done, `출고완료 되돌리기\n${r.receiver}\n출고완료 표시를 지웁니다(기록은 남음).${s?'\n이미 보낸 메일은 거둘 수 없습니다.':I(r.done.photos)>0?'\n아직 안 보낸 사진은 지웁니다.':''}`); };
     if($('#undoW')) $('#undoW').onclick = () => undo(r.work, `작업장 되돌리기\n${r.receiver}\n\n작업장 표시를 지웁니다(기록은 남음).`);
+    // 1130 작업장 받음 — 작업장으로 간 오더를 작업장이 받았는지(기록만 · 서버 ws_log · 서버가 옛 판이면 조용히 넘어감)
+    let wsRecv = null;
+    const wsDraw = () => { const o = $('#wsO'); if(o) o.remove(); if(!(r.work && !r.done) || !$('#undoW')) return;
+      $('#undoW').closest('.row').insertAdjacentHTML('afterend', wsRecv
+        ? `<div class="row" id="wsO" style="margin-top:6px"><span style="flex:1;font-weight:600;color:var(--ok)">📥 작업장 받음 · ${esc(wsRecv.by)} · ${esc(wsRecv.at)}</span><button class="lnk" id="wsOU">되돌리기</button></div>`
+        : `<div class="row" id="wsO" style="margin-top:6px"><button id="wsOR" style="flex:1">📥 작업장 받음</button></div>`);
+      if($('#wsOR')) $('#wsOR').onclick = () => wsSet('받음');
+      if($('#wsOU')) $('#wsOU').onclick = () => { if(confirm(`${r.receiver}
+
+작업장 받음 표시를 지웁니다(기록은 남음).`)) wsSet('되돌림'); };
+    };
+    const wsSet = async step => { try { const x = await rpc('mobile_ws_order', {p_shipper:S.shipper, p_wms:w, p_no:no, p_step:step}); wsRecv = x.recv || null; wsDraw(); if(step) toast(step === '받음' ? '작업장 받음' : '받음 되돌림'); } catch(e){ if(step) toast(e.message); } };
+    if(r.work && !r.done) await wsSet('');
     // 1130 사용자 "qr 딱 찍으면 그냥 완료 / 사진첨부 / 작업장 이렇게 고를수있는게 뜨면" — QR 로 열면 세 버튼 창이 바로 뜬다(누른 게 곧 확인)
     S.qrQuick = false;
     if(r.depart) $('#hd').insertAdjacentHTML('afterend', `<div class="card"><div class="row"><b style="flex:1;color:var(--ok)">🚚 차량 출발 · ${esc(r.depart.by)} · ${esc(r.depart.at)}</b><button class="lnk" id="undoD">되돌리기</button></div></div>`);
@@ -476,12 +564,14 @@ async function openOrder(d, w, no, fromQR=false){
     const pick = () => {
       if(!$('#done')) return;
       openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${ph.length?` · 사진 ${ph.length}장 골라 둠`:''}</div>
+        ${r.work && !r.done && !wsRecv ? '<button class="pri" id="qR" style="width:100%;margin-top:12px;padding:16px;font-size:18px">📥 작업장 받음</button>' : ''}
         <button class="pri" id="qD" style="width:100%;margin-top:12px;padding:16px;font-size:18px">✅ 출고완료${ph.length?` (사진 ${ph.length}장)`:' (사진 없음)'}</button>
         <button id="qP" style="width:100%;margin-top:8px;padding:16px;font-size:18px">📷 사진 ${ph.length?'더 ':''}첨부</button>
         ${$('#work')?'<button id="qW" style="width:100%;margin-top:8px;padding:16px;font-size:18px">🛠 작업장으로 감</button>':''}
         <button class="lnk" id="qX" style="width:100%;margin-top:8px">닫기(화면 보기)</button>`);
       $('#qD').onclick = () => { closeSheet(); S.qrQuick = true; $('#done').click(); S.qrQuick = false; };
       $('#qP').onclick = () => { closeSheet(); $('#ph').click(); };
+      if($('#qR')) $('#qR').onclick = () => { closeSheet(); wsSet('받음'); };
       if($('#qW')) $('#qW').onclick = () => { closeSheet(); S.qrQuick = true; $('#work').click(); S.qrQuick = false; };
       $('#qX').onclick = closeSheet;
     };
@@ -1053,7 +1143,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1130123711';
+const WEB_VER = '1130154842';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
