@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BNF 현장</title>
+<meta name="theme-color" content="#1f2937">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--t:#111827;--t2:#6b7280;--line:#e5e7eb;--ac:#2563eb;--ok:#15803d;--okb:#dcfce7;--warn:#b45309;--warnb:#fef3c7;--bad:#b91c1c;--badb:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--t:#f3f4f6;--t2:#9ca3af;--line:#2b2f36;--ac:#60a5fa;--ok:#4ade80;--okb:#14321f;--warn:#fbbf24;--warnb:#3a2c0b;--bad:#f87171;--badb:#3b1414}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding-bottom:70px}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0;flex:1}
+main{padding:12px 16px;max-width:680px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px}
+.mut{color:var(--t2);font-size:13px}
+.big{font-size:17px;font-weight:600}
+button,select,input{font:inherit;color:var(--t)}
+button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+button.dan{color:var(--bad)}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px}
+label{display:block;font-size:13px;color:var(--t2);margin:10px 0 4px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--t2)}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.w{background:var(--warnb);color:var(--warn)}
+.dates{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.dates button{white-space:nowrap;padding:6px 10px;min-height:36px;font-size:14px}
+.dates button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;font-size:13px;color:var(--t2)}
+nav button.on{color:var(--ac);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+.toast{position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;z-index:9}
+.pill.hold{background:#fde2e2;color:#c62828;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">BNF 현장</h1><span id="who" class="mut"></span></header>
+<main id="app"><p class="mut">불러오는 중…</p></main>
+<nav id="nav" hidden>
+  <button data-t="in">입고</button>
+  <button data-t="req">내 요청</button>
+  <button data-t="stock">재고</button>
+  <button data-t="out" class="on">출고</button>
+  <button data-t="set">설정</button>
+</nav>
+<script>
+// 앱95 · 11/30 사용자 "웹으로 기능 그대로 구현" — 안드로이드 앱과 같은 수파베이스 함수(mobile_*)를 그대로 부른다 → 앱·웹 자동 연동.
+// 1단계: 출고 목록 · 품목 · 사진 · 출고완료(한 건/묶음) · 작업장 · 되돌리기 · QR 링크(?s=&w=&no=) 바로 열기.
+const DEF_URL = 'https://tysrlmjbnkyswqjtfeuc.supabase.co';
+const DEF_KEY = 'sb_publishable_M0VJfb7yr_xnBNchZlDDvA_g41fS2IP';   // 공개용(publishable) 키 · 11/30 사용자 제공 — 첫 화면은 아이디·PIN 만
+const LS = {g(k, d=''){try{return localStorage.getItem('bnf_'+k) ?? d}catch(e){return d}}, s(k, v){try{localStorage.setItem('bnf_'+k, v)}catch(e){}}};
+const S = {url: LS.g('url', DEF_URL), key: LS.g('key', DEF_KEY) || DEF_KEY, user: LS.g('user'), pin: LS.g('pin'),
+           shipper: LS.g('shipper', 'manyo'), date: '', tab: 'out', shippers: [], name: LS.g('name')};
+const Q = new URLSearchParams(location.search);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date(Date.now() + 9*3600e3).toISOString().slice(0, 10);
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+
+async function rpc(fn, body){
+  const r = await fetch(`${S.url}/rest/v1/rpc/${fn}`, {method:'POST',
+    headers:{'apikey':S.key,'Authorization':'Bearer '+S.key,'Content-Type':'application/json'},
+    body: JSON.stringify({p_user:S.user, p_pin:S.pin, ...body})});
+  if(!r.ok) throw new Error(`서버 ${r.status} — ${(await r.text()).slice(0,120)}`);
+  const j = await r.json();
+  if(j && j.ok === false) throw new Error(j.error || '실패');
+  return j;
+}
+
+function viewSetup(msg=''){
+  $('#nav').hidden = true;
+  $('#app').innerHTML = `<div class="card"><div class="big">처음 한 번 설정</div>
+   <p class="mut">안드로이드 앱 설정에 넣는 것과 같은 값입니다.</p>
+   <label>서버 주소</label><input id="u" value="${esc(S.url)}">
+   <label>공개 키(anon)</label><input id="k" value="${esc(S.key)}" autocomplete="off">
+   <label>아이디</label><input id="id" value="${esc(S.user)}" autocapitalize="off">
+   <label>PIN</label><input id="pin" type="password" inputmode="numeric" value="${esc(S.pin)}">
+   <div style="margin-top:14px"><button class="pri" id="go" style="width:100%">로그인</button></div>
+   <div class="err">${esc(msg)}</div></div>`;
+  if(DEF_KEY){ const c = $('#u').parentElement, ls = c.querySelectorAll('label');
+    ls[0].hidden = ls[1].hidden = true; $('#u').hidden = $('#k').hidden = true; c.querySelector('p').hidden = true;
+    c.querySelector('.big').textContent = '로그인 (안드로이드 앱과 같은 아이디·PIN)'; }
+  $('#go').onclick = async () => {
+    S.url = $('#u').value.trim(); S.key = $('#k').value.trim(); S.user = $('#id').value.trim(); S.pin = $('#pin').value.trim();
+    try { await login(); } catch(e){ viewSetup(e.message); }
+  };
+}
+
+async function login(){
+  const j = await rpc('mobile_login', {});
+  ['url','key','user','pin'].forEach(k => LS.s(k, S[k]));
+  S.name = j.display_name; LS.s('name', S.name);
+  const sh = await rpc('mobile_shippers', {});
+  S.shippers = sh.rows || [];
+  if(!S.shippers.find(x => x.key === S.shipper) && S.shippers[0]) S.shipper = S.shippers[0].key;
+  $('#who').textContent = S.name;
+  $('#nav').hidden = false;
+  if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
+  go(S.tab);
+}
+
+function go(t){
+  S.tab = t;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ({out: viewOut, stock: viewStock, set: viewSet, in: viewIn, req: viewReq})[t]();
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+
+const shName = () => (S.shippers.find(x => x.key === S.shipper) || {}).name || S.shipper;
+const outCheck = () => ((S.shippers.find(x => x.key === S.shipper) || {}).f_out_check | 0) === 1;
+
+async function viewOut(){
+  $('#ttl').textContent = `출고 · ${shName()}`;
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  let j;
+  try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  S.date = j.date; S.photoMax = j.photo_max || 30;
+  const dates = (j.dates || []).map(d => `<button data-d="${d.out_date}" class="${d.out_date===j.date?'on':''}">${d.out_date.slice(5)} · ${d.n}</button>`).join('');
+  const groups = {}; const singles = [];
+  (j.rows || []).forEach(r => r.grp ? (groups[r.grp] = groups[r.grp] || []).push(r) : singles.push(r));
+  const st = r => r.done ? `<span class="pill ok">완료 ${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
+              : r.work ? `<span class="pill w">작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">미완료</span>`;
+  let h = `<div class="dates">${dates}</div>`;
+  if(j.b2c && j.b2c.n) h += `<div class="card mut">B2C 개인주문 ${j.b2c.n}건 · ${j.b2c.qty}EA</div>`;
+  Object.entries(groups).forEach(([g, rs]) => {
+    const done = rs.filter(r => r.done).length;
+    h += `<div class="card" data-g="${esc(g)}"><div class="row"><div style="flex:1"><div class="big">${esc(g)} ${rs.length}건</div>
+      <div class="mut">${rs.reduce((a,r)=>a+(+r.qty||0),0).toLocaleString()}EA · 완료 ${done}/${rs.length}</div></div><span>›</span></div></div>`;
+  });
+  singles.forEach(r => {
+    h += `<div class="card" data-no="${esc(r.outbound_no)}" data-w="${esc(r.wms_date)}"><div class="row"><div style="flex:1">
+      <div class="big">${esc(r.receiver)}</div><div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목${r.plt?` · ${r.plt}PLT`:''}${r.wms_date!==j.date?` · WMS ${r.wms_date.slice(5)}`:''}</div>
+      <div style="margin-top:4px">${st(r)}</div></div><span>›</span></div></div>`;
+  });
+  if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜 출고가 없습니다.</p>';
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('.dates button').forEach(b => b.onclick = () => { S.date = b.dataset.d; viewOut(); });
+  $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no));
+  $('#app').querySelectorAll('[data-g]').forEach(c => c.onclick = () => openGroup(groups[c.dataset.g], c.dataset.g));
+}
+
+// 사진 → 1600px JPEG → base64 (서버 한도 4MB)
+function shrink(file){
+  return new Promise((ok, ng) => {
+    const img = new Image(); img.onerror = () => ng(new Error('사진을 읽지 못했습니다'));
+    img.onload = () => { const m = 1600, s = Math.min(1, m / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+      ok(c.toDataURL('image/jpeg', 0.82).split(',')[1]); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+const newBatch = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function photoBox(){
+  return `<label>사진(출고 사진 · 최대 ${S.photoMax || 30}장)</label>
+    <input type="file" id="ph" accept="image/*" multiple capture="environment">
+    <div class="thumbs" id="th"></div>`;
+}
+function bindPhotos(arr){
+  $('#ph').onchange = e => { [...e.target.files].forEach(f => arr.push(f));
+    $('#th').innerHTML = arr.map(f => `<img src="${URL.createObjectURL(f)}">`).join(''); };
+}
+async function sendPhotos(arr, batch, w, no, btn){
+  for(let i = 0; i < arr.length; i++){
+    btn.textContent = `사진 올리는 중 ${i+1}/${arr.length}`;
+    await rpc('mobile_ob_photo', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch, p_b64: await shrink(arr[i])});
+  }
+}
+
+async function openOrder(d, w, no, fromQR=false){
+  $('#ttl').textContent = `출고 ${no}`;
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  try {
+    if(fromQR || !S.date) { S.date = d; }
+    const [list, it] = await Promise.all([rpc('mobile_outbound', {p_date:d, p_shipper:S.shipper}),
+                                          rpc('mobile_outbound_items', {p_date:d, p_no:no, p_shipper:S.shipper, p_wms:w})]);
+    S.photoMax = list.photo_max || 30;
+    const r = (list.rows || []).find(x => x.outbound_no === no && x.wms_date === w);
+    if(!r) throw new Error('목록에 없는 오더입니다 — 날짜가 바뀌었거나 이미 정리된 건입니다');
+    const rows = (it.rows || []).map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plainName(x) || x.item_code)}${holdPill(x)}<div class="mut">${esc(x.item_code)} · ${esc(x.lot)}</div></td>
+       <td style="text-align:right">${(+x.qty).toLocaleString()}${x.unit_per_box?`<div class="mut">${Math.floor(x.qty/x.unit_per_box)}박스${x.qty%x.unit_per_box?`+${x.qty%x.unit_per_box}`:''}</div>`:''}</td></tr>`).join('');
+    let act = '';
+    if(!outCheck()) act = '<p class="mut">이 화주는 출고 체크를 쓰지 않습니다.</p>';
+    else if(r.done || r.work){
+      const x = r.done || r.work;
+      act = `<p>${r.done?'출고완료':'작업장'} · ${esc(x.by)} ${esc(x.at)}${r.done&&r.done.photos?` · 사진 ${r.done.photos}장 · 메일 ${esc(r.done.mail)}`:''}</p>
+             <button class="dan" id="undo">되돌리기</button>`;
+    } else act = `${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button><button id="work">작업장</button></div><div class="err" id="er"></div>`;
+    $('#app').innerHTML = `<button id="back">‹ 목록</button>
+      <div class="card" style="margin-top:10px"><div class="big">${esc(r.receiver)}</div>
+      <div class="mut">${esc(no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목 · 로케 ${r.locs_n}${r.plt?` · ${r.plt}PLT`:''}${r.mall?` · ${esc(r.mall)}`:''}</div></div>
+      <div class="card">${act}</div><div class="card"><table>${rows}</table></div>`;
+    $('#back').onclick = () => { history.replaceState(null, '', location.pathname); go('out'); };
+    const ph = [];
+    if($('#ph')) bindPhotos(ph);
+    if($('#done')) $('#done').onclick = async e => {
+      const b = e.target; b.disabled = true; const batch = newBatch();
+      try { await sendPhotos(ph, batch, w, no, b); b.textContent = '완료 보내는 중';
+        const j = await rpc('mobile_ob_done', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch});
+        toast(`출고완료 · 사진 ${j.photo_n}장`); openOrder(d, w, no);
+      } catch(x){ b.disabled = false; b.textContent = '출고완료'; $('#er').textContent = x.message; }
+    };
+    if($('#work')) $('#work').onclick = async e => {
+      if(!confirm('작업장으로 보낸 건으로 표시할까요? (출고 아님)')) return;
+      try { await rpc('mobile_ob_work', {p_shipper:S.shipper, p_keys:`${no}|${w}`, p_batch:newBatch()}); toast('작업장 표시'); openOrder(d, w, no); }
+      catch(x){ $('#er').textContent = x.message; }
+    };
+    if($('#undo')) $('#undo').onclick = async () => {
+      if(!confirm('완료 표시를 되돌릴까요?')) return;
+      try { const j = await rpc('mobile_ob_undo', {p_shipper:S.shipper, p_id:(r.done||r.work).id});
+        toast(j.mailed ? '되돌림 · 사진 메일은 이미 나갔습니다' : '되돌림'); openOrder(d, w, no); }
+      catch(x){ toast(x.message); }
+    };
+  } catch(e){ $('#app').innerHTML = `<button id="back">‹ 목록</button><div class="err">${esc(e.message)}</div>`; $('#back').onclick = () => go('out'); }
+}
+
+function openGroup(rs, g){
+  $('#ttl').textContent = `${g} ${rs.length}건`;
+  const todo = rs.filter(r => !r.done && !r.work);
+  $('#app').innerHTML = `<button id="back">‹ 목록</button>
+    <div class="card" style="margin-top:10px">${rs.map(r => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
+      <div style="flex:1">${esc(r.receiver)}<div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA</div></div>
+      ${r.done?'<span class="pill ok">완료</span>':r.work?'<span class="pill w">작업장</span>':'<span class="pill">미완료</span>'}</div>`).join('')}</div>
+    ${todo.length && outCheck() ? `<div class="card">${photoBox()}<button class="pri" id="gd" style="width:100%;margin-top:10px">${todo.length}건 한 번에 출고완료</button><div class="err" id="er"></div></div>` : ''}`;
+  $('#back').onclick = () => go('out');
+  const ph = []; if($('#ph')) bindPhotos(ph);
+  if($('#gd')) $('#gd').onclick = async e => {
+    const b = e.target; b.disabled = true; const batch = newBatch(), lead = todo[0];
+    try { await sendPhotos(ph, batch, lead.wms_date, lead.outbound_no, b); b.textContent = '완료 보내는 중';
+      const j = await rpc('mobile_ob_done_group', {p_shipper:S.shipper, p_keys: todo.map(r => `${r.outbound_no}|${r.wms_date}`).join(','), p_batch:batch});
+      toast(`${j.done}건 완료${j.skipped?` · ${j.skipped}건은 이미 완료`:''}`); go('out');
+    } catch(x){ b.disabled = false; b.textContent = '다시 시도'; $('#er').textContent = x.message; }
+  };
+}
+
+const curSh = () => S.shippers.find(x => x.key === S.shipper) || {};
+const n = v => (+v || 0).toLocaleString();
+
+// 입고존 재고 → 로케이션 이동 요청 (앱 '입고' 탭과 같은 mobile_inbound_stock · mobile_submit_move)
+async function viewIn(){
+  $('#ttl').textContent = `입고 · ${shName()}`;
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  let j; try { j = await rpc('mobile_inbound_stock', {p_shipper:S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const rows = j.rows || []; S.inspZone = j.inspect_zone || '';
+  const by = {}; rows.forEach(r => (by[r.batch || r.stock_date] = by[r.batch || r.stock_date] || []).push(r));
+  let h = `<div class="mut" style="margin-bottom:8px">입고존 ${esc(j.zone)} · ${rows.length}줄 · 갱신 ${esc((j.updated_at||'').replace('T',' ').slice(5,16))}</div>`;
+  Object.entries(by).forEach(([b, rs]) => {
+    h += `<div class="mut" style="margin:12px 0 4px">${esc(b)}</div>`;
+    rs.forEach((r, i) => { h += `<div class="card" data-i="${rows.indexOf(r)}"><div class="big" style="font-size:15px">${esc(plainName(r))}${holdPill(r)}</div>
+      <div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)}</div>
+      <div class="row" style="margin-top:4px"><span>${n(r.avail)}EA${r.box?` · ${Math.floor(r.avail/r.box)}박스${r.avail%r.box?`+${r.avail%r.box}`:''}`:''}</span>
+      ${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span>`:''}${r.wonsam?'<span class="pill">원삼</span>':''}</div></div>`; });
+  });
+  if(!rows.length) h += '<p class="mut">입고존에 남은 재고가 없습니다.</p>';
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('[data-i]').forEach(c => c.onclick = () => moveForm(rows[+c.dataset.i], j.zone, 'in'));
+}
+
+// 앱 holdTag/plainName 과 같음 — 상품명 끝 '🔒상태'를 떼어 빨간 표시로
+const holdTag = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); if(i < 0) return null; return t.slice(i + 2).trim() || '보류'; };
+const plainName = r => { const t = String(r.item_name || ''), i = t.lastIndexOf('🔒'); return i < 0 ? t : t.slice(0, i).trimEnd(); };
+const holdPill = r => holdTag(r) ? ` <span class="pill hold">🔒${esc(holdTag(r))}</span>` : '';
+function moveForm(r, from, back){
+  $('#ttl').textContent = '이동 요청';
+  const insp = (curSh().f_inspect | 0) === 1;
+  $('#app').innerHTML = `<button id="back">‹ 뒤로</button>
+    <div class="card" style="margin-top:10px"><div class="big" style="font-size:15px">${esc(plainName(r))}${holdPill(r)}</div>
+    <div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)} · 지금 ${esc(from)} · 가용 ${n(r.avail)}EA</div>
+    <label>보낼 로케이션</label><input id="to" placeholder="03-41-47-04" inputmode="numeric" autocomplete="off">
+    ${insp && S.inspZone ? `<button id="ins" style="margin-top:6px">검사존 ${esc(S.inspZone)}</button>` : ''}
+    <label>수량(EA)</label><input id="q" type="number" inputmode="numeric" value="${+r.avail||0}">
+    <button class="pri" id="send" style="width:100%;margin-top:12px">이동 요청 보내기</button><div class="err" id="er"></div></div>`;
+  $('#back').onclick = () => go(back);
+  if(holdTag(r)) { $('#send').disabled = true; $('#er').textContent = `${holdTag(r)} 재고는 이동할 수 없습니다`; return; }
+  let isInsp = false;
+  if($('#ins')) $('#ins').onclick = () => { $('#to').value = S.inspZone; isInsp = true; };
+  $('#to').oninput = e => { let v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.match(/.{1,2}/g)?.join('-') || ''; isInsp = false; };
+  $('#send').onclick = async e => {
+    const to = $('#to').value.trim(), q = parseInt($('#q').value, 10);
+    if(!/^\d{2}-\d{2}-\d{2}-\d{2}$/.test(to)) { $('#er').textContent = '로케이션을 8자리로 넣어 주세요'; return; }
+    if(!(q > 0) || q > (+r.avail || 0)) { $('#er').textContent = `수량은 1~${n(r.avail)} 사이`; return; }
+    e.target.disabled = true;
+    try { await rpc('mobile_submit_move', {p_shipper:S.shipper, p_bu:r.bu, p_item:r.item_code, p_lot:r.lot, p_valid:r.valid_date || '',
+            p_to_loc:to, p_qty:q, p_memo: isInsp ? '검사존' : '모바일웹', p_from_loc:from, p_in_date:r.stock_date || ''});
+      toast(`요청함 · ${to} ${n(q)}EA`); go('req'); }
+    catch(x){ e.target.disabled = false; $('#er').textContent = x.message; }
+  };
+}
+
+async function viewReq(){
+  $('#ttl').textContent = '내 요청';
+  $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
+  let j; try { j = await rpc('mobile_my_requests', {p_limit:50, p_shipper:S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const cls = s => /완료|done|ok/i.test(s) ? 'ok' : /실패|error|fail/i.test(s) ? '' : 'w';
+  $('#app').innerHTML = `<button id="rf">새로고침</button>` + ((j.rows || []).map(r => `<div class="card" style="margin-top:10px">
+    <div class="row"><span class="pill ${cls(r.status)}">${esc(r.status)}</span><span class="mut">${esc((r.created_at||'').replace('T',' ').slice(5,16))}</span></div>
+    <div style="margin-top:4px">${esc(r.item_code)} · ${esc(r.lot)} · ${n(r.qty)}EA</div>
+    <div class="mut">${esc(r.from_loc)} → ${esc(r.to_loc)}${r.move_no?` · ${esc(r.move_no)}`:''}</div>
+    ${r.error?`<div class="err">${esc(r.error)}</div>`:''}</div>`).join('') || '<p class="mut">요청이 없습니다.</p>');
+  $('#rf').onclick = viewReq;
+}
+
+// 재고 검색 → 칸 이동 요청 (앱 '재고' 탭과 같은 mobile_stock)
+function viewStock(){
+  $('#ttl').textContent = `재고 · ${shName()}`;
+  $('#app').innerHTML = `<div class="row"><input id="sq" placeholder="품목코드·이름·로케이션" value="${esc(S.sq||'')}"><button id="sg">찾기</button></div><div id="sr"></div>`;
+  const run = async () => {
+    S.sq = $('#sq').value.trim(); if(!S.sq) return;
+    $('#sr').innerHTML = '<p class="mut">찾는 중…</p>';
+    try { const j = await rpc('mobile_stock', {p_bu: curSh().off_bu || 'C0042', p_query:S.sq, p_limit:100, p_shipper:S.shipper});
+      const rows = j.rows || [];
+      $('#sr').innerHTML = `<div class="mut" style="margin:8px 0">${rows.length}줄${rows.length>=100?' (100줄까지)':''}</div>` + rows.map((r, i) => `<div class="card" data-i="${i}">
+        <div class="row"><b style="flex:1">${esc(r.loc)}</b><span>${n(r.qty)}EA${r.unit_per_box?` · ${r.qty_box}박스${r.qty_ea?`+${r.qty_ea}`:''}`:''}</span></div>
+        <div style="font-size:14px">${esc(plainName(r))}${holdPill(r)}</div><div class="mut">${esc(r.item_code)} · ${esc(r.lot)} · ~${esc(r.valid_date)} · 입고 ${esc(r.stock_date)}${+r.wait?` · 할당 ${n(r.wait)}`:''}</div></div>`).join('');
+      $('#sr').querySelectorAll('[data-i]').forEach(c => c.onclick = () => { const r = rows[+c.dataset.i]; moveForm(r, r.loc, 'stock'); });
+    } catch(e){ $('#sr').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  $('#sg').onclick = run; $('#sq').onkeydown = e => { if(e.key === 'Enter') run(); };
+  if(S.sq) run();
+}
+function viewSet(){
+  $('#ttl').textContent = '설정';
+  $('#app').innerHTML = `<div class="card"><div class="big">${esc(S.name)}</div><div class="mut">${esc(S.user)}</div>
+    <label>화주</label><select id="sh">${S.shippers.map(x => `<option value="${esc(x.key)}" ${x.key===S.shipper?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <div style="margin-top:14px"><button class="dan" id="lo">로그아웃</button></div></div>`;
+  $('#sh').onchange = e => { S.shipper = e.target.value; LS.s('shipper', S.shipper); S.date = ''; toast(`${shName()}로 바꿈`); };
+  $('#lo').onclick = () => { LS.s('pin', ''); S.pin = ''; viewSetup(); };
+}
+
+(async () => {
+  if(!S.key || !S.user || !S.pin) return viewSetup();
+  try { await login(); } catch(e){ viewSetup(e.message); }
+})();
+</script>
+</body>
+</html>
