@@ -213,6 +213,7 @@ async function login(){
   $('#nav').hidden = false;
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
   if(Q.get('r')) { S.shipper = Q.get('s') || S.shipper; return openFromQR(Q.get('d'), Q.get('r')); }
+  if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
   if(Q.get('cc')) { if(S.shippers.find(x => x.key === 'manyo')) S.shipper = 'manyo'; return viewCC(Q.get('cc'), I(Q.get('p'))); }
   go(S.tab);
 }
