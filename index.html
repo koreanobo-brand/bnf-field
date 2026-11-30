@@ -39,6 +39,7 @@ td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .err{color:var(--bad);font-size:14px;margin-top:8px}
 .toast{position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;z-index:9}
 .pill.hold{background:#fde2e2;color:#c62828;font-weight:600}
+.mall{font-size:13px;font-weight:600;color:#2563eb;background:#e8effd;border-radius:6px;padding:1px 6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -138,7 +139,7 @@ async function viewOut(){
   });
   singles.forEach(r => {
     h += `<div class="card" data-no="${esc(r.outbound_no)}" data-w="${esc(r.wms_date)}"><div class="row"><div style="flex:1">
-      <div class="big">${esc(r.receiver)}</div><div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목${r.plt?` · ${r.plt}PLT`:''}${r.wms_date!==j.date?` · WMS ${r.wms_date.slice(5)}`:''}</div>
+      <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(r.outbound_no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목${r.plt?` · ${r.plt}PLT`:''}${r.wms_date!==j.date?` · WMS ${r.wms_date.slice(5)}`:''}</div>
       <div style="margin-top:4px">${st(r)}</div></div><span>›</span></div></div>`;
   });
   if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜 출고가 없습니다.</p>';
@@ -146,6 +147,7 @@ async function viewOut(){
   $('#app').querySelectorAll('.dates button').forEach(b => b.onclick = () => { S.date = b.dataset.d; viewOut(); });
   $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no));
   $('#app').querySelectorAll('[data-g]').forEach(c => c.onclick = () => openGroup(groups[c.dataset.g], c.dataset.g));
+  if(S.lastNo){ const c = $('#app').querySelector(`[data-no="${S.lastNo}"]`); if(c){ c.scrollIntoView({block:'center'}); c.style.outline = '2px solid #2563eb'; } S.lastNo = null; }
 }
 
 // 사진 → 1600px JPEG → base64 (서버 한도 4MB)
@@ -159,6 +161,8 @@ function shrink(file){
     img.src = URL.createObjectURL(file);
   });
 }
+const mallShort = m => String(m||'').replace(/주식회사|\(주\)|㈜/g,'').trim();
+const boxTxt = (q, u) => { const b = Math.floor(q/u), e = q%u; return b ? `${b}박스${e?`+${e}`:''}` : `낱개 ${e}`; };
 const newBatch = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function photoBox(){
@@ -188,7 +192,7 @@ async function openOrder(d, w, no, fromQR=false){
     const r = (list.rows || []).find(x => x.outbound_no === no && x.wms_date === w);
     if(!r) throw new Error('목록에 없는 오더입니다 — 날짜가 바뀌었거나 이미 정리된 건입니다');
     const rows = (it.rows || []).map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plainName(x) || x.item_code)}${holdPill(x)}<div class="mut">${esc(x.item_code)} · ${esc(x.lot)}</div></td>
-       <td style="text-align:right">${(+x.qty).toLocaleString()}${x.unit_per_box?`<div class="mut">${Math.floor(x.qty/x.unit_per_box)}박스${x.qty%x.unit_per_box?`+${x.qty%x.unit_per_box}`:''}</div>`:''}</td></tr>`).join('');
+       <td style="text-align:right">${(+x.qty).toLocaleString()}${x.unit_per_box?`<div class="mut">${boxTxt(+x.qty, x.unit_per_box)}</div>`:''}</td></tr>`).join('');
     let act = '';
     if(!outCheck()) act = '<p class="mut">이 화주는 출고 체크를 쓰지 않습니다.</p>';
     else if(r.done || r.work){
@@ -197,10 +201,10 @@ async function openOrder(d, w, no, fromQR=false){
              <button class="dan" id="undo">되돌리기</button>`;
     } else act = `${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button><button id="work">작업장</button></div><div class="err" id="er"></div>`;
     $('#app').innerHTML = `<button id="back">‹ 목록</button>
-      <div class="card" style="margin-top:10px"><div class="big">${esc(r.receiver)}</div>
-      <div class="mut">${esc(no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목 · 로케 ${r.locs_n}${r.plt?` · ${r.plt}PLT`:''}${r.mall?` · ${esc(r.mall)}`:''}</div></div>
+      <div class="card" id="hd" style="margin-top:10px;cursor:pointer"><div class="row"><div style="flex:1"><div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div>
+      <div class="mut">${esc(no)} · ${(+r.qty).toLocaleString()}EA · ${r.items_n}품목 · 로케 ${r.locs_n}${r.plt?` · ${r.plt}PLT`:''}</div></div><span>⌃</span></div></div>
       <div class="card">${act}</div><div class="card"><table>${rows}</table></div>`;
-    $('#back').onclick = () => { history.replaceState(null, '', location.pathname); go('out'); };
+    $('#back').onclick = $('#hd').onclick = () => { history.replaceState(null, '', location.pathname); S.lastNo = no; go('out'); };
     const ph = [];
     if($('#ph')) bindPhotos(ph);
     if($('#done')) $('#done').onclick = async e => {
