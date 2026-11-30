@@ -382,8 +382,9 @@ async function openFromQR(d, r){
     const qk = rows.filter(x => !x.grp && !x.done && !x.work && String(x.state) === '50' && /팀|마녀공장|본사/.test(x.mall || '') && !/주식회사|\(주\)|㈜/.test(x.mall || ''));   // 기타출고 퀵은 송장 뽑으며 미리 50
     if(qk.length === 1) return openOrder(S.date, qk[0].wms_date, qk[0].outbound_no, true);
   }
-  let hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a === k); });
-  if(!hit.length) hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a.includes(k) || k.includes(a)); });
+  const names = x => [qrNorm(x.receiver), qrNorm(x.rcv)].filter(Boolean);   // 1130 별칭('올리브영 양지(김용수)')이 붙어도 원래 수령자 이름(rcv)으로도 찾는다
+  let hit = rows.filter(x => k && names(x).some(a => a === k));
+  if(!hit.length) hit = rows.filter(x => k && names(x).some(a => a.includes(k) || k.includes(a)));
   if(hit.length === 1) return openOrder(S.date, hit[0].wms_date, hit[0].outbound_no, true);
   if(hit.length > 1 && hit.every(x => x.grp && x.grp === hit[0].grp)) return openGroup(hit[0].grp);
   if(!hit.length && /기타출고/.test(r) && /퀵/.test(r)) hit = rows.filter(x => !x.grp && !x.done && !x.work && String(x.state) === '50' && /팀|마녀공장|본사/.test(x.mall || '') && !/주식회사|\(주\)|㈜/.test(x.mall || ''));
@@ -1143,7 +1144,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1130154842';
+const WEB_VER = '1130180346';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
