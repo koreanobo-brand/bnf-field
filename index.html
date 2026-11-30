@@ -319,7 +319,7 @@ async function viewReq(){
 // 재고 검색 → 칸 이동 요청 (앱 '재고' 탭과 같은 mobile_stock)
 function viewStock(){
   $('#ttl').textContent = `재고 · ${shName()}`;
-  $('#app').innerHTML = `<div class="row"><input id="sq" placeholder="품목코드·이름·로케이션" value="${esc(S.sq||'')}"><button id="sg">찾기</button></div><div id="sr"></div>`;
+  $('#app').innerHTML = `<div class="row"><input id="sq" placeholder="품목코드·이름·로케이션·LOT" value="${esc(S.sq||'')}"><button id="sg">찾기</button></div><div id="sr"></div>`;
   const run = async () => {
     S.sq = $('#sq').value.trim(); if(!S.sq) return;
     $('#sr').innerHTML = '<p class="mut">찾는 중…</p>';
