@@ -305,10 +305,18 @@ async function openFromQR(d, r){
   let j; try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   const k = qrNorm(r), rows = j.rows || [];
+  // 1130 사용자 "기타출고 택배 qr 로 찍었더니 못찾았다는데" — 묶음 서류(택배·쿠팡 쉽먼트·편의점)는 받는 사람 이름이 없으니 묶음으로 연다
+  const grpOf = /택배/.test(r) ? '택배' : /쿠팡/.test(r) && /쉽먼트|쉬핑|밀크런/.test(r) ? '쿠팡쉽먼트' : /편의점/.test(r) ? '편의점' : '';
+  if(grpOf && rows.some(x => x.grp === grpOf)) return openGroup(grpOf);
+  if(/기타출고/.test(r) && /퀵/.test(r)) {   // 기타출고 퀵 = 받는 사람별 낱건 → 아직 안 끝난 낱건 중에서 고름
+    const qk = rows.filter(x => !x.grp && !x.done);
+    if(qk.length === 1) return openOrder(S.date, qk[0].wms_date, qk[0].outbound_no, true);
+  }
   let hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a === k); });
   if(!hit.length) hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a.includes(k) || k.includes(a)); });
   if(hit.length === 1) return openOrder(S.date, hit[0].wms_date, hit[0].outbound_no, true);
   if(hit.length > 1 && hit.every(x => x.grp && x.grp === hit[0].grp)) return openGroup(hit[0].grp);
+  if(!hit.length && /기타출고/.test(r) && /퀵/.test(r)) hit = rows.filter(x => !x.grp && !x.done);
   if(!hit.length){ toast(`'${r}' 건을 ${S.date.slice(5)} 출고에서 못 찾음 — 목록에서 골라 주세요`); return go('out'); }
   $('#ttl').textContent = `QR · ${r}`;
   $('#app').innerHTML = `<p class="mut">${esc(S.date.slice(5))} '${esc(r)}' ${hit.length}건 — 누를 건을 고르세요</p>` + hit.map(x =>
