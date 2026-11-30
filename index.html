@@ -292,7 +292,7 @@ async function viewOut(){
   const dates = (j.dates || []).map(d => `<button data-d="${d.out_date}" class="${d.out_date===j.date?'on':''}">${d.out_date.slice(5)} · ${d.n}건${I(d.b2c_n)>0?` (+B2C ${I(d.b2c_n)})`:''}</button>`).join('');
   const groups = {}; const singles = [];
   rows.forEach(r => r.grp ? (groups[r.grp] = groups[r.grp] || []).push(r) : singles.push(r));
-  const st = r => r.done ? `<span class="pill ok">✅ 완료 ${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
+  const st = r => r.done ? `<span class="pill ok">✅ ${r.done.wms?'':'완료 '}${esc(r.done.by)} ${esc(r.done.at)}${r.done.photos?` · 사진 ${r.done.photos}`:''}</span>`
               : r.work ? `<span class="pill w">🛠 작업장 ${esc(r.work.by)} ${esc(r.work.at)}</span>` : `<span class="pill">⬜ 미완료</span>`;
   const tot = rows.reduce((a,r)=>a+I(r.qty),0), plt = rows.reduce((a,r)=>a+I(r.plt),0);
   const doneN = rows.filter(r => r.done).length, workN = rows.filter(r => !r.done && r.work).length;
@@ -371,11 +371,11 @@ async function openOrder(d, w, no, fromQR=false){
     if(!r) throw new Error('목록에 없는 오더입니다 — 날짜가 바뀌었거나 이미 정리된 건입니다');
     let act = '';
     if(!outCheck()) act = '<p class="mut">이 화주는 출고 체크를 쓰지 않습니다.</p>';
-    else if(r.done){
+    else if(r.done && !r.done.wms){
       const x = r.done, mt = mailTxt(x.mail);
       act = `<p class="c-ok" style="color:var(--ok);font-weight:600">✅ 출고완료 · ${esc(x.by)} · ${esc(x.at)}${I(x.photos)?` · 사진 ${I(x.photos)}장`:''}${mt?` · ${mt}`:''}</p>
              <button class="dan" id="undo">되돌리기</button>`;
-    } else act = `${r.work?`<div class="row"><span class="c-brown" style="flex:1;font-weight:600">🛠 작업장 · ${esc(r.work.by)} · ${esc(r.work.at)} (출고 아님)</span><button class="lnk" id="undoW">되돌리기</button></div>`:''}
+    } else act = `${r.done?`<p style="color:var(--ok);font-weight:600">✅ WMS 출고확정 · 폰 완료 체크는 없음(사진 남기려면 아래 출고완료)</p>`:''}${r.work && !r.done?`<div class="row"><span class="c-brown" style="flex:1;font-weight:600">🛠 작업장 · ${esc(r.work.by)} · ${esc(r.work.at)} (출고 아님)</span><button class="lnk" id="undoW">되돌리기</button></div>`:''}
       ${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button>${r.work?'':'<button id="work">작업장으로 감 · 출고 아님</button>'}</div><div class="err" id="er"></div>`;
     $('#app').innerHTML = `<button id="back">‹ 목록</button>
       <div class="card" id="hd" style="margin-top:10px;cursor:pointer"><div class="row"><div style="flex:1"><div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div>
