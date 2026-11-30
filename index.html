@@ -264,17 +264,24 @@ async function viewOut(){
     <div class="row"><b style="flex:1">${esc(j.date)} · ${rows.length}건 · ${n(tot)}개${plt>0?` · ${plt}파렛트`:''}${outCheck()&&rows.length?` · 완료 ${doneN}/${rows.length}`:''}${outCheck()&&workN?` · 작업장 ${workN}`:''}</b><button class="lnk" id="rf">새로고침</button></div>
     ${I(j.b2c&&j.b2c.n)>0?`<div class="mut">B2C(개인) ${I(j.b2c.n)}건 · ${n(j.b2c.qty)}개</div>`:''}
     ${j.updated_at?`<div class="mut sm" style="margin-bottom:8px">기준 ${esc(String(j.updated_at).replace('T',' '))}</div>`:''}`;
-  Object.entries(groups).forEach(([g, rs]) => {
+  // ★1130 사용자 '완료 안된게 위로' — 미완료 → 작업장 → 완료 순(같은 순위 안에선 원래 순서)
+  const rk = r => r.done ? 2 : r.work ? 1 : 0;
+  const cards = [];
+  Object.entries(groups).forEach(([g, rs]) => { let h = '';
     const done = rs.filter(r => r.done).length, wk = rs.filter(r => !r.done && r.work).length;
     h += `<div class="card" data-g="${esc(g)}"><div class="row"><div style="flex:1"><div class="big">${esc(g)} ${rs.length}건</div>
       <div class="mut">${n(rs.reduce((a,r)=>a+I(r.qty),0))}개${outCheck()?` · ${done===rs.length?'✅ 완료':done?`일부 완료 ${done}/${rs.length}`:'⬜ 미완료'}${wk?` · 🛠 작업장 ${wk}`:''}`:''}</div>
       <div class="mut sm">${esc(rs.map(r => r.receiver).join(' · '))}</div></div><span>›</span></div></div>`;
+    cards.push({k: Math.min(...rs.map(rk)), h});
   });
-  singles.forEach(r => {
+  singles.forEach(r => { let h = '';
     h += `<div class="card" data-no="${esc(r.outbound_no)}" data-w="${esc(r.wms_date)}"><div class="row"><div style="flex:1">
       <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(r.outbound_no)} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==j.date?` · <b style="color:var(--warn)">🗓 ${esc(r.wms_date.slice(5))}에서 변경</b>`:''}</div>
       <div style="margin-top:4px">${outCheck()?st(r)+' ':''}${stChip(String(r.state||''))}</div></div><span>›</span></div></div>`;
+    cards.push({k: rk(r), h});
   });
+  if(outCheck()) cards.sort((x, y) => x.k - y.k);
+  cards.forEach(c => h += c.h);
   if(!singles.length && !Object.keys(groups).length) h += '<p class="mut">이 날짜에 거래처(B2B) 출고가 없습니다.<br>위 날짜에서 다른 날을 골라보세요.</p>';
   $('#app').innerHTML = h;
   $('#rf').onclick = viewOut;
