@@ -212,6 +212,7 @@ async function login(){
   renderNav();
   $('#nav').hidden = false;
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
+  if(Q.get('r')) { S.shipper = Q.get('s') || S.shipper; return openFromQR(Q.get('d'), Q.get('r')); }
   go(S.tab);
 }
 
@@ -245,6 +246,40 @@ function go(t){
 // ★1130 사용자 '50차수 출고확정은 안보여도' → '30차수만 보여줘' — 차수 칩은 30(출고지시)일 때만
 const stChip = st => st==='30' ? '<span class="pill s30">30 출고지시</span>' : '';
 const mailTxt = m => ({'대기':'메일 보낼 예정','보내는중':'메일 보내는 중','보냄':'메일 보냄','실패':'메일 실패(관리자 확인)'})[m] || '';
+// ★1130 사용자 '작업지에 qr 를 찍으면 바로 사진 or 완료할수있는 페이지로' — 종이 QR = ?s=화주&d=MMDD&r=건 이름.
+//   그 날짜 출고 목록에서 이름이 맞는 건을 찾아 한 건이면 바로 그 건(사진·출고완료) 화면, 여러 건이면 그 건들만 골라 보여 준다.
+function qrDate(d){
+  d = String(d || '');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const m = d.match(/^(\d{2})(\d{2})$/); if(!m) return '';
+  const now = new Date(); let y = now.getFullYear();
+  const t = new Date(y, +m[1] - 1, +m[2]);
+  if(t - now > 180*864e5) y--; else if(now - t > 180*864e5) y++;
+  return `${y}-${m[1]}-${m[2]}`;
+}
+const qrNorm = x => String(x || '').replace(/\(.*?\)/g, '').replace(/[\s_\-]/g, '').replace(/\d{4}$/, '').toLowerCase();
+async function openFromQR(d, r){
+  history.replaceState(null, '', location.pathname);
+  const day = qrDate(d); if(day) S.date = day;
+  S.tab = 'out'; renderNav();
+  $('#ttl').textContent = 'QR 찾는 중'; $('#app').innerHTML = '<p class="mut">작업지 건을 찾는 중…</p>';
+  let j; try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
+  catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const k = qrNorm(r), rows = j.rows || [];
+  let hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a === k); });
+  if(!hit.length) hit = rows.filter(x => { const a = qrNorm(x.receiver); return a && k && (a.includes(k) || k.includes(a)); });
+  if(hit.length === 1) return openOrder(S.date, hit[0].wms_date, hit[0].outbound_no, true);
+  if(hit.length > 1 && hit.every(x => x.grp && x.grp === hit[0].grp)) return openGroup(hit[0].grp);
+  if(!hit.length){ toast(`'${r}' 건을 ${S.date.slice(5)} 출고에서 못 찾음 — 목록에서 골라 주세요`); return go('out'); }
+  $('#ttl').textContent = `QR · ${r}`;
+  $('#app').innerHTML = `<p class="mut">${esc(S.date.slice(5))} '${esc(r)}' ${hit.length}건 — 누를 건을 고르세요</p>` + hit.map(x =>
+    `<div class="card" data-no="${esc(x.outbound_no)}" data-w="${esc(x.wms_date)}"><div class="big">${esc(x.receiver)}</div>
+     <div class="mut">${esc(x.outbound_no)} · ${n(x.qty)}개${x.done?' · ✅ 완료':x.work?' · 🛠 작업장':' · ⬜ 미완료'}</div></div>`).join('')
+    + '<button id="all" style="margin-top:8px">전체 목록</button>';
+  $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no, true));
+  $('#all').onclick = () => go('out');
+}
+
 async function viewOut(){
   $('#ttl').textContent = `출고 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
