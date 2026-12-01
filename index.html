@@ -63,6 +63,7 @@ details.card[open]>summary::after{content:'⌃'}
 details .inner{padding:0 8px 8px}
 details .inner .card{margin-bottom:4px}
 .gh{font-weight:700;font-size:15px}
+.pre{border-left:4px solid var(--blue)}.sc.pre{background:var(--blueT)}   /* 1201 미등록 입고(WMS 전) */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sh{background:var(--card);width:100%;max-width:680px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
 .sh h3{margin:0 0 4px;font-size:16px}
@@ -108,6 +109,15 @@ async function rpc(fn, body){
   const j = await r.json();
   if(j && j.ok === false) throw new Error(j.error || '실패');
   return j;
+}
+
+// 1201 — rpc 와 같지만 ok:false 를 던지지 않고 돌려준다(미등록 입고 예정 초과 'over' 확인용)
+async function rpcJ(fn, body){
+  const r = await fetch(`${S.url}/rest/v1/rpc/${fn}`, {method:'POST',
+    headers:{'apikey':S.key,'Authorization':'Bearer '+S.key,'Content-Type':'application/json'},
+    body: JSON.stringify({p_user:S.user, p_pin:S.pin, ...body})});
+  if(!r.ok) throw new Error(`서버 ${r.status} — ${(await r.text()).slice(0,120)}`);
+  return await r.json();
 }
 
 // ── 공용 계산 (앱 _i · q3 · buTag · allocColor · normLoc …) ──
@@ -636,10 +646,12 @@ async function openGroup(g){
 async function viewIn(){
   $('#ttl').textContent = `입고존 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
-  let j; try { j = await rpc('mobile_inbound_stock', {p_shipper:S.shipper}); }
+  let j, pre = null; try { [j, pre] = await Promise.all([rpc('mobile_inbound_stock', {p_shipper:S.shipper}),
+    rpc('mobile_pre_list', {p_shipper:S.shipper}).catch(() => null)]); }   // 1201 미등록 입고(WMS 전)
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if(S.tab !== 'in') return;
   S.inZone = j.zone || F().inZone; S.inspZone = j.inspect_zone || '';
+  S.preRows = (pre && pre.rows) || [];
   const rows = j.rows || [];
   const mode = LS.g('inbound_view', 'batch'), byItem = mode === 'item';
   const nw = noWonsam(), is06 = r => (r.zone || '') === '06-00-00-00';
@@ -653,7 +665,7 @@ async function viewIn(){
       <div class="tt">${esc(r.item_code)} · ${esc(plainName(r))}${holdPill(r)}</div>
       <div class="mut">LOT ${esc(r.lot)} · ${pltTxt(r.qty, r.pallet_qty)} · ${esc(r.bu)}${r.valid_date?` · 유통 ${esc(r.valid_date)}`:''}${byItem && r.batch?`<br>📥 ${esc(r.batch)}`:''}</div>
       ${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span> `:''}${!nw && r.wonsam_due?`<span class="pill">${esc(r.wonsam_due)}</span>`:''}</div>`;
-  let h = `<div class="row"><span class="mut" style="flex:1">입고존(${esc(S.inZone)}) 재고 · 갱신 ${esc(String(j.updated_at||'').replace('T',' '))}</span><button class="lnk" id="rf">새로고침</button></div>
+  let h = preHtml() + `<div class="row"><span class="mut" style="flex:1">입고존(${esc(S.inZone)}) 재고 · 갱신 ${esc(String(j.updated_at||'').replace('T',' '))}</span><button class="lnk" id="rf">새로고침</button></div>
     <div class="chips"><button data-m="batch" class="${!byItem?'on':''}">📅 날짜·제조사별</button><button data-m="item" class="${byItem?'on':''}">📦 상품별</button></div>`;
   if(S.whScope === '' && !nw) h += `<div class="row"><label class="ck" style="flex:1"><input type="checkbox" id="cw" ${S.showW?'checked':''}>원삼창고 (${nW})</label><label class="ck" style="flex:1"><input type="checkbox" id="cy" ${S.showY?'checked':''}>용인창고 (${nY})</label></div>`;
   if(!nw) h += '<div class="mut sm">🟩 원삼 · 🟨 06 회수중(원삼→용인)</div>';
@@ -662,9 +674,97 @@ async function viewIn(){
     h += `<details class="card" ${keys.length===1?'open':''}><summary class="gh">${byItem ? `📦 ${esc(k)} · ${esc(plainName(g[0]))} · ${g.length}줄 · ` : `📥 ${esc(k || '기타 (차수 미매칭)')} · ${g.length}품목 · `}${pltSum(g)}</summary><div class="inner">${g.map(card).join('')}</div></details>`; });
   $('#app').innerHTML = h;
   $('#rf').onclick = viewIn;
+  $('#app').querySelectorAll('[data-p]').forEach(c => c.onclick = () => { const [bi, li] = c.dataset.p.split(':').map(Number);
+    const b = S.preRows[bi]; if(b && b.lines[li]) preSheet(b, b.lines[li], viewIn); });
   $('#app').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.s('inbound_view', b.dataset.m); viewIn(); });
   if($('#cw')) { $('#cw').onchange = e => { S.showW = e.target.checked; viewIn(); }; $('#cy').onchange = e => { S.showY = e.target.checked; viewIn(); }; }
   $('#app').querySelectorAll('[data-i]').forEach(c => c.onclick = () => moveSheet(rows[+c.dataset.i], '', viewIn));   // 요청 뒤 탭 자동 전환 안 함(0828)
+}
+
+// ════════════ 미등록 입고 (1201 · WMS 전 적치 기록 — 서버 mobile_pre_list·put·undo) ════════════
+// 실물은 들어온 날 칸에 넣고 여기 적어 둔다. WMS 입고·이동은 마녀가 요청할 때 사무실(PC 도구)이 한 번에 한다.
+function preHtml(){
+  const bs = S.preRows || []; if(!bs.length) return '';
+  const line = (l, bi, li) => { const put = I(l.put), q = I(l.qty), reg = l.state !== '미등록';
+    return `<div class="card sc pre" ${reg ? '' : `data-p="${bi}:${li}"`}>
+      <div class="tt">${esc(l.item_code)} · ${esc(l.item_name)}</div>
+      <div class="mut">LOT ${esc(l.lot)}${l.valid?` · 유통 ${esc(l.valid)}`:''} · 예정 ${n(q)}개${I(l.pallet_qty)>0?` (${pltTxt(q, l.pallet_qty)})`:''}</div>
+      <span class="pill ${put === q ? 'ok' : put > q ? 'w' : ''}">적치 ${n(put)}/${n(q)}</span>${reg?` <span class="pill w">${esc(l.state)}</span>`:''}
+      ${(l.puts||[]).map(u => ` <span class="pill">${esc(u.to_loc)} ${n(u.qty)}</span>`).join('')}
+      ${l.other?`<div class="mut sm c-red">⚠ 다른 묶음에도 있음: ${esc(l.other)}</div>`:''}</div>`; };
+  return `<div class="card pre"><b>📦 미등록 입고 (WMS 전)</b><div class="mut sm">WMS 에는 아직 없습니다 · 칸만 적어 둡니다</div></div>`
+    + bs.map((b, bi) => { const ls = b.lines || [], q = ls.reduce((a, l) => a + I(l.qty), 0), p = ls.reduce((a, l) => a + I(l.put), 0);
+      return `<details class="card pre" ${bs.length===1?'open':''}><summary class="gh">📦 ${esc(String(b.due).slice(5))} ${esc(b.vendor)}${b.test?' <span class="pill w">시험</span>':''} · ${ls.length}줄 · 적치 ${n(p)}/${n(q)}</summary>
+        <div class="inner">${ls.map((l, li) => line(l, bi, li)).join('')}</div></details>`; }).join('');
+}
+// 그 칸에 적힌 다른 미등록 기록(같은 줄 제외) — WMS 재고는 occupants 로 따로 본다
+function preAt(loc, bid, seq){
+  const out = []; (S.preRows || []).forEach(b => (b.lines || []).forEach(l => (l.puts || []).forEach(u => {
+    if(u.to_loc === loc && !(b.id === bid && l.seq === seq)) out.push(`${l.item_code} LOT ${l.lot} ${u.qty}개 (미등록 · ${String(b.due).slice(5)} ${b.vendor})`); })));
+  return out;
+}
+function preSheet(b, l, onDone){
+  const unit = I(l.box_qty), pq = I(l.pallet_qty), q = I(l.qty);
+  let put = I(l.put), busy = false, timer = null;
+  const left = () => Math.max(0, q - put);
+  const def = () => left() <= 0 ? 0 : pq > 0 ? Math.min(left(), pq) : left();
+  const sh = openSheet(`<h3>${esc(l.item_code)} · LOT ${esc(l.lot)}</h3>
+    <div class="mut">${esc(l.item_name)}${l.valid?` · 유통 ${esc(l.valid)}`:''}<br>📦 ${esc(b.due)} ${esc(b.vendor)} · <b class="c-blue">WMS 전</b> — 칸만 적어 둡니다</div>
+    <div class="mut" id="ph"></div>
+    ${l.other?`<div class="err">⚠ 같은 품목·LOT 이 다른 묶음에도 있습니다: ${esc(l.other)} — 이 제조사 것인지 확인하고 적어 주세요</div>`:''}
+    <div id="pl"></div>
+    <label>넣은 로케이션 — 다 입력되면 자동 진행</label>
+    <input id="to" placeholder="01020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div style="margin-top:6px">${qtyInputs(unit, '수량 (개)', null)}</div>
+    <div class="chips" style="margin-top:6px">${pq>0?`<button data-q="pq">1판 ${n(pq)}개</button>`:''}<button data-q="left">남은 전부</button></div>
+    <div class="err" id="er"></div>
+    <button class="pri" id="send" style="width:100%;margin-top:10px">적치 기록</button>`);
+  const head = () => { sh.querySelector('#ph').textContent = `예정 ${n(q)}개 · 적치 ${n(put)}개 · 남은 ${n(left())}개${pq>0?` · 1판 ${n(pq)}개`:''}${unit>1?` · 입수 ${unit}`:''}`; };
+  const sumLine = () => { if(unit > 1){ const v = qtyRead(unit); $('#qsum').textContent = !v ? '박스나 낱개를 입력하세요' : `= 적을 수량 총 ${v}개`; } };
+  const drawPuts = () => { const ps = l.puts || [];
+    $('#pl').innerHTML = ps.length ? `<div class="mut sm" style="margin-top:8px">적은 기록 — 누르면 되돌리기</div>`
+      + ps.map((u, i) => `<button class="lnk" data-u="${i}" style="display:block;text-align:left">↩ ${esc(u.to_loc)} · ${n(u.qty)}개 · ${esc(u.by)} ${esc(u.at)}</button>`).join('') : '';
+    $('#pl').querySelectorAll('[data-u]').forEach(x => x.onclick = () => undo(ps[+x.dataset.u])); };
+  const undo = async u => {
+    if(!u.mine && !isAdmin()) { $('#er').textContent = `${u.by} 님이 적은 기록입니다 — 적은 사람이나 관리자만 되돌립니다`; return; }
+    if(!confirm(`되돌리기\n${u.to_loc} · ${u.qty}개\n\n이 적치 기록을 지웁니다(기록은 남음).`)) return;
+    try { await rpc('mobile_pre_undo', {p_shipper:S.shipper, p_put_id:u.id}); toast(`되돌림 — ${u.to_loc} ${n(u.qty)}개`);
+      l.puts = (l.puts || []).filter(x => x.id !== u.id); put = Math.max(0, put - I(u.qty)); l.put = put;
+      head(); drawPuts(); qtySet(unit, def()); sumLine(); onDone && onDone(); }
+    catch(x){ $('#er').textContent = x.message; } };
+  head(); drawPuts(); qtySet(unit, def()); sumLine();
+  sh.querySelectorAll('#qb,#qe,#qt').forEach(x => x.oninput = sumLine);
+  sh.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { qtySet(unit, x.dataset.q === 'pq' ? pq : left()); sumLine(); $('#to').focus(); });
+  setTimeout(() => $('#to') && $('#to').focus(), 50);
+  const submit = async () => {
+    if(busy) return;
+    const loc = normLoc($('#to').value), qty = qtyRead(unit) || 0;
+    if(!locFilled(loc)) { $('#er').textContent = '로케이션을 넣어 주세요'; return; }
+    if(qty <= 0) { $('#er').textContent = '수량을 넣어 주세요'; return; }
+    const we = destWarehouseErr(loc); if(we) { $('#er').textContent = we; return; }
+    busy = true; $('#send').disabled = true; $('#send').textContent = '적는 중…'; $('#er').textContent = '';
+    try {
+      if(await locMissing(loc)) { $('#er').textContent = `${loc} — WMS 에 없는 칸입니다. 로케이션을 다시 확인하세요`; return; }
+      const occ = [...await occupants(loc), ...preAt(loc, b.id, l.seq)];
+      if(occ.length && !confirm(`이미 재고가 있는 칸입니다\n\n${loc} 에 아래 재고가 있습니다:\n\n${occ.join('\n')}\n\n그래도 이 칸에 적을까요?`)) { $('#to').value = ''; return; }
+      const args = {p_shipper:S.shipper, p_pre_id:b.id, p_seq:l.seq, p_to_loc:loc, p_qty:qty, p_memo:'모바일웹', p_force:false};
+      let j = await rpcJ('mobile_pre_put', args);
+      if(j && j.over) {
+        if(!confirm(`예정보다 많습니다\n\n예정 ${n(j.plan)}개 · 이미 적은 ${n(j.put)}개 + 이번 ${n(qty)}개 = ${n(I(j.put) + qty)}개\n\n실물이 더 많으면 그대로 적습니다(차이도 기록됩니다). 적을까요?`)) return;
+        j = await rpcJ('mobile_pre_put', {...args, p_force:true});
+      }
+      if(!j || j.ok === false) throw new Error((j && j.error) || '실패');
+      put = I(j.put); l.put = put; l.puts = [...(l.puts || []), {id:j.id, to_loc:j.to_loc, qty, by:S.name, at:'방금', mine:true}];
+      toast(`적치 기록 — ${j.to_loc} ${n(qty)}개 · 적치 ${n(put)}/${n(q)}`);
+      $('#to').value = ''; head(); drawPuts(); qtySet(unit, def()); sumLine(); onDone && onDone();
+      if(left() <= 0) closeSheet(); else $('#to').focus();
+    } catch(x){ $('#er').textContent = (x.message || '').startsWith('서버') ? '연결 실패 — ' + x.message : x.message; }
+    finally { busy = false; if($('#send')) { $('#send').disabled = false; $('#send').textContent = '적치 기록'; } }
+  };
+  $('#to').oninput = e => { clearTimeout(timer); if(!locFilled(e.target.value) || busy) return;
+    timer = setTimeout(() => { if(locFilled($('#to').value) && !busy) submit(); }, 250); };
+  $('#to').onkeydown = e => { if(e.key === 'Enter') submit(); };
+  $('#send').onclick = submit;
 }
 
 // ════════════ 이동 요청 (앱 MoveSheet) ════════════
@@ -1144,7 +1244,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1130180346';
+const WEB_VER = '1201110109';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
