@@ -647,11 +647,13 @@ async function viewIn(){
   $('#ttl').textContent = `입고존 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   let j, pre = null; try { [j, pre] = await Promise.all([rpc('mobile_inbound_stock', {p_shipper:S.shipper}),
-    rpc('mobile_pre_list', {p_shipper:S.shipper}).catch(() => null)]); }   // 1201 미등록 입고(WMS 전)
+    rpc('mobile_pre_list', {p_shipper:S.shipper}).catch(e => ({ok:false, error:e.message}))]); }   // 1201 미등록 입고(WMS 전) · 1204 실패도 보여 줌
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if(S.tab !== 'in') return;
   S.inZone = j.zone || F().inZone; S.inspZone = j.inspect_zone || '';
-  S.preRows = (pre && pre.rows) || [];
+  S.preErr = (pre && pre.ok === false) ? String(pre.error || '실패') : '';
+  S.preToday = (pre && pre.today) || today();      // 1204 서버 날짜(KST) — 옛 서버면 폰 날짜
+  S.preRows = preSort((pre && pre.rows) || [], S.preToday);
   const rows = j.rows || [];
   const mode = LS.g('inbound_view', 'batch'), byItem = mode === 'item';
   const nw = noWonsam(), is06 = r => (r.zone || '') === '06-00-00-00';
@@ -674,6 +676,7 @@ async function viewIn(){
     h += `<details class="card" ${keys.length===1?'open':''}><summary class="gh">${byItem ? `📦 ${esc(k)} · ${esc(plainName(g[0]))} · ${g.length}줄 · ` : `📥 ${esc(k || '기타 (차수 미매칭)')} · ${g.length}품목 · `}${pltSum(g)}</summary><div class="inner">${g.map(card).join('')}</div></details>`; });
   $('#app').innerHTML = h;
   $('#rf').onclick = viewIn;
+  if($('#preRe')) $('#preRe').onclick = viewIn;
   $('#app').querySelectorAll('[data-p]').forEach(c => c.onclick = () => { const [bi, li] = c.dataset.p.split(':').map(Number);
     const b = S.preRows[bi]; if(b && b.lines[li]) preSheet(b, b.lines[li], viewIn); });
   $('#app').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.s('inbound_view', b.dataset.m); viewIn(); });
@@ -683,18 +686,37 @@ async function viewIn(){
 
 // ════════════ 미등록 입고 (1201 · WMS 전 적치 기록 — 서버 mobile_pre_list·put·undo) ════════════
 // 실물은 들어온 날 칸에 넣고 여기 적어 둔다. WMS 입고·이동은 마녀가 요청할 때 사무실(PC 도구)이 한 번에 한다.
+// 1204 순서: 오늘 → 내일 이후(가까운 날부터) → 지난 날(가까운 날부터)
+function preSort(bs, td){
+  const g = b => b.due === td ? 0 : b.due > td ? 1 : 2;
+  return bs.slice().sort((a, b) => g(a) - g(b) || (g(a) === 1 ? String(a.due).localeCompare(b.due) : String(b.due).localeCompare(a.due))
+    || String(a.vendor).localeCompare(b.vendor) || a.id - b.id);
+}
+// 1204 오늘 묶음 요약 한 줄 — "모든 품목이 다 보이나"를 숫자로
+function preSummary(bs, td){
+  const t = bs.filter(b => b.due === td), ls = t.flatMap(b => b.lines || []);
+  const md = String(td).slice(5).replace('-', '/');
+  if(!t.length) return `오늘 ${md} · 예정 없음${bs.length ? ` · 다른 날 ${bs.length}곳` : ''}`;
+  return `오늘 ${md} · ${t.length}곳 · ${ls.length}줄 · ${n(ls.reduce((a, l) => a + I(l.qty), 0))}개 · 적치 ${n(ls.reduce((a, l) => a + I(l.put), 0))}`
+    + (bs.length > t.length ? ` · 다른 날 ${bs.length - t.length}곳` : '');
+}
 function preHtml(){
-  const bs = S.preRows || []; if(!bs.length) return '';
+  const bs = S.preRows || [];
+  if(S.preErr) { const perm = /permission denied|42501/i.test(S.preErr);
+    return `<div class="card pre"><div class="err" style="display:flex;align-items:center;gap:8px"><span style="flex:1">미등록 입고 목록을 못 불러왔습니다 — ${esc(perm ? '서버 권한이 걷혔습니다 — 사무실에 알려 주세요' : S.preErr)}</span><button class="lnk" id="preRe">다시</button></div></div>`; }
+  if(!bs.length) return '';
+  const td = S.preToday || today();
   const line = (l, bi, li) => { const put = I(l.put), q = I(l.qty), reg = l.state !== '미등록';
     return `<div class="card sc pre" ${reg ? '' : `data-p="${bi}:${li}"`}>
       <div class="tt">${esc(l.item_code)} · ${esc(l.item_name)}</div>
       <div class="mut">LOT ${esc(l.lot)}${l.valid?` · 유통 ${esc(l.valid)}`:''} · 예정 ${n(q)}개${I(l.pallet_qty)>0?` (${pltTxt(q, l.pallet_qty)})`:''}</div>
-      <span class="pill ${put === q ? 'ok' : put > q ? 'w' : ''}">적치 ${n(put)}/${n(q)}</span>${reg?` <span class="pill w">${esc(l.state)}</span>`:''}
+      <span class="pill ${put === q ? 'ok' : put > q ? 'w' : ''}">적치 ${n(put)}/${n(q)}</span>${reg?` <span class="pill w">${esc(l.state)}</span>`:''}${l.reg_at?` <span class="mut sm">WMS 등록 ${esc(l.reg_at)}${l.wms_qty!=null?` · ${n(l.wms_qty)}개`:''}</span>`:''}
       ${(l.puts||[]).map(u => ` <span class="pill">${esc(u.to_loc)} ${n(u.qty)}</span>`).join('')}
       ${l.other?`<div class="mut sm c-red">⚠ 다른 묶음에도 있음: ${esc(l.other)}</div>`:''}</div>`; };
-  return `<div class="card pre"><b>📦 미등록 입고 (WMS 전)</b><div class="mut sm">WMS 에는 아직 없습니다 · 칸만 적어 둡니다</div></div>`
+  return `<div class="card pre"><b>📦 미등록 입고 (WMS 전)</b><div class="mut sm">WMS 에는 아직 없습니다 · 칸만 적어 둡니다</div><div class="tt" style="margin-top:4px">${esc(preSummary(bs, td))}</div></div>`
     + bs.map((b, bi) => { const ls = b.lines || [], q = ls.reduce((a, l) => a + I(l.qty), 0), p = ls.reduce((a, l) => a + I(l.put), 0);
-      return `<details class="card pre" ${bs.length===1?'open':''}><summary class="gh">📦 ${esc(String(b.due).slice(5))} ${esc(b.vendor)}${b.test?' <span class="pill w">시험</span>':''} · ${ls.length}줄 · 적치 ${n(p)}/${n(q)}</summary>
+      const allReg = ls.length && ls.every(l => l.state === '등록됨');
+      return `<details class="card pre" ${(b.due === td || bs.length === 1)?'open':''}><summary class="gh">📦 ${esc(String(b.due).slice(5))} ${esc(b.vendor)}${b.test?' <span class="pill w">시험</span>':''}${allReg?' <span class="pill ok">✅ 등록됨</span>':''} · ${ls.length}줄 · 적치 ${n(p)}/${n(q)}</summary>
         <div class="inner">${ls.map((l, li) => line(l, bi, li)).join('')}</div></details>`; }).join('');
 }
 // 그 칸에 적힌 다른 미등록 기록(같은 줄 제외) — WMS 재고는 occupants 로 따로 본다
@@ -1244,7 +1266,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1201110109';
+const WEB_VER = '1204092405';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
