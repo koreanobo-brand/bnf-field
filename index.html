@@ -234,6 +234,7 @@ function tabs(){
     S.house ? {k:'in', l:'이사존', f:viewHouse} : {k:'in', l:'입고존', f:viewIn},
     {k:'req', l:'내 요청', f:viewReq},
     {k:'stock', l:'재고', f:() => viewStock(false)},
+    ...(S.whScope !== '원삼' ? [{k:'swap', l:'교환', f:viewSwap}] : []),   // 1205 위치교환(용인 숫자 존 칸끼리)
     {k:'out', l:'출고', f:viewOut},
     ...(isAdmin() ? [{k:'adjust', l:'실사', f:() => viewStock(true)}] : []),
     ...(isAdmin() && F().qps ? [{k:'limit', l:'한도', f:viewLimit}] : []),
@@ -876,11 +877,17 @@ async function viewReq(){
     if(S.tab !== 'req' || !$('#reqL')) return;
     const col = s => ({'완료':'#16a34a','실패':'#dc2626','처리중':'#2563eb'})[s] || '#f59e0b';
     const rows = j.rows || []; S.reqRows = rows;
-    $('#reqL').innerHTML = rows.map((r, i) => { const all = (r.kind || 'move') === 'moveall', can = r.status === '완료' && !all;
+    $('#reqL').innerHTML = rows.map((r, i) => { const sw = r.kind === 'swap', all = (r.kind || 'move') === 'moveall' || sw, can = r.status === '완료' && !all;
+      const rs = sw && swapResumable(r, rows);
       return `<div class="card" ${can?`data-i="${i}" style="cursor:pointer"`:''}><div class="row"><span class="dot" style="background:${col(r.status)}"></span>
-        <span style="flex:1">${all ? `#${r.id}  📦칸통째 ${esc(r.from_loc)} → ${esc(r.to_loc)}` : `#${r.id}  ${esc(r.item_code)} → ${esc(r.to_loc)}  ${esc(r.qty)}개`}</span></div>
+        <span style="flex:1">${sw ? `#${r.id}  ⇄ 교환 ${esc(r.from_loc)} ↔ ${esc(r.to_loc)}` : all ? `#${r.id}  📦칸통째 ${esc(r.from_loc)} → ${esc(r.to_loc)}` : `#${r.id}  ${esc(r.item_code)} → ${esc(r.to_loc)}  ${esc(r.qty)}개`}</span>
+        ${rs ? `<button class="pri" data-rs="${r.id}">마저 하기</button>` : ''}</div>
         <div class="mut">${[esc(r.status), r.move_no ? `전표 ${esc(r.move_no)}` : '', r.error ? `<span class="err">${esc(r.error)}</span>` : '', can ? '누르면 다시 이동' : '', esc(String(r.created_at||'').replace('T',' '))].filter(Boolean).join('  ·  ')}</div></div>`; }).join('')
       || '<p class="mut" style="text-align:center;padding:30px">요청 내역이 없습니다</p>';
+    $('#reqL').querySelectorAll('[data-rs]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); b.disabled = true;
+      try { const x = await rpc('mobile_submit_swap', {p_shipper:S.shipper, p_a_loc:'', p_b_loc:'', p_memo:'', p_resume:+b.dataset.rs});
+        toast(`마저 하기 접수 #${x.id} — 곧 처리됩니다`); draw(); }
+      catch(e){ toast(e.message); b.disabled = false; } });
     $('#reqL').querySelectorAll('[data-i]').forEach(c => c.onclick = () => { const r = rows[+c.dataset.i];
       clearInterval(S.reqTimer);
       moveSheet({bu: r.bu || F().offBu, item_code: r.item_code, lot: r.lot, valid_date: r.valid_date || '', avail: r.qty}, String(r.to_loc || ''), viewReq); });
@@ -888,6 +895,57 @@ async function viewReq(){
   await draw();
   clearInterval(S.reqTimer);
   S.reqTimer = setInterval(() => { if(S.tab === 'req' && !$('#ov')) draw(); else if(S.tab !== 'req') clearInterval(S.reqTimer); }, 4000);
+}
+
+// ════════════ 위치교환 (1205 사용자 "로케이션을 연달아 2개를 찍으면 두 상품에 위치를 서로 바꿔주는거야") ════════════
+// 칸 통째(보류 포함·상태 그대로) · 확인 화면 한 번 · 한쪽이 비면 칸 통째 이동으로 · 판정은 서버(mobile_swap_preview)가 한다.
+// 반쪽(①→② 만 된) 교환은 내 요청에 [마저 하기].
+function swapResumable(r, rows){
+  if(r.status !== '실패' || !/반쪽|워커 중단/.test(String(r.error || ''))) return false;
+  // 같은 두 칸의 더 새 교환이 대기·처리중·완료면 이미 이어 한 것
+  return !rows.some(o => o.kind === 'swap' && o.id > r.id && o.from_loc === r.from_loc && o.to_loc === r.to_loc && o.status !== '실패');
+}
+function swapCard(tag, c){
+  const lines = c.lines || [];
+  const head = lines.length ? `${c.n_item}품목 ${n(c.qty)}개${I(c.held) > 0 ? ` <span class="pill hold">🔒보류 ${n(c.held)} 포함</span>` : ''}` : '<span class="mut">빈 칸</span>';
+  return `<details class="card"><summary><div style="font-size:16px"><b>${tag} ${esc(c.loc)}</b> · ${head}</div>
+    ${I(c.other) > 0 ? `<div class="sm mut">다른 화주 재고 ${c.other}줄은 그대로 둡니다</div>` : ''}</summary>
+    <div class="inner">${lines.map(l => `<div class="row" style="padding:3px 0 3px 14px"><span style="flex:1">${buTag(l.bu)}${esc(l.item)} ${esc(String(l.name || '').replace(/\s*🔒.*$/, ''))}<br><span class="sm mut">LOT ${esc(l.lot || '*')}${l.valid ? ` · 유통 ${esc(l.valid)}` : ''}</span>${l.held ? ' <span class="pill hold">🔒보류</span>' : ''}</span><b>${n(l.qty)}개</b></div>`).join('')}</div></details>`;
+}
+function viewSwap(){
+  $('#ttl').textContent = `위치교환 · ${shName()}`;
+  $('#app').innerHTML = `<div class="card"><div class="sm mut">두 칸을 차례로 찍으면 두 칸의 재고 전부(보류 포함)를 서로 바꿉니다. 출고 물림이 있는 칸은 바꾸지 않습니다.</div>
+    <label>① 첫 번째 칸</label><input id="sa" placeholder="03120401 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    <label>② 두 번째 칸</label><input id="sb" placeholder="03150201" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+    <div id="sv"></div><div class="err" id="er"></div>`;
+  let key = '', busy = false;
+  const reset = msg => { $('#sa').value = ''; $('#sb').value = ''; $('#sv').innerHTML = ''; $('#er').textContent = ''; key = ''; if(msg) toast(msg); $('#sa').focus(); };
+  const preview = async () => {
+    const a = normLoc($('#sa').value), b = normLoc($('#sb').value), k = a + '|' + b;
+    if(!locFilled(a) || !locFilled(b) || k === key) return;
+    key = k; $('#er').textContent = ''; $('#sv').innerHTML = '<p class="mut" style="text-align:center;padding:16px">두 칸을 읽는 중…</p>';
+    let j; try { j = await rpc('mobile_swap_preview', {p_shipper:S.shipper, p_a_loc:a, p_b_loc:b}); }
+    catch(e){ if(key === k) { $('#sv').innerHTML = ''; $('#er').textContent = e.message; } return; }
+    if(key !== k || S.tab !== 'swap') return;
+    const at = String(j.at || '').replace('T', ' ').slice(0, 16);
+    if(j.block){ $('#sv').innerHTML = swapCard('①', j.a) + swapCard('②', j.b); $('#er').textContent = j.block; return; }
+    const mv = j.mode === 'move', full = I(j.a.qty) > 0 ? j.a : j.b, empty = full === j.a ? j.b : j.a;
+    $('#sv').innerHTML = swapCard('①', j.a) + `<div style="text-align:center;font-size:22px">⇅</div>` + swapCard('②', j.b)
+      + (mv ? `<div class="card" style="background:var(--warnb)">${empty === j.b ? '②' : '①'} 칸이 비어 있습니다 — <b>${esc(full.loc)} → ${esc(empty.loc)}</b> 칸 통째로 옮깁니다</div>` : '')
+      + `<div class="sm mut">재고 기준 ${esc(at)} · 실제 수량은 실행 순간 WMS 재고로 다시 확정됩니다</div>
+      <button class="pri" id="go" style="width:100%;margin-top:10px">${mv ? '통째로 옮기기' : '서로 바꾸기'}</button>`;
+    $('#go').onclick = async () => { if(busy) return; busy = true; $('#go').disabled = true; $('#er').textContent = '';
+      try { const x = await rpc('mobile_submit_swap', {p_shipper:S.shipper, p_a_loc:a, p_b_loc:b, p_memo:''});
+        reset(x.mode === 'move' ? `칸 통째 이동 접수 #${x.id} (${x.from} → ${x.to})` : `교환 접수 #${x.id} — 내 요청에서 결과를 보세요`); }
+      catch(e){ $('#er').textContent = e.message; if($('#go')) $('#go').disabled = false; }
+      finally { busy = false; } };
+  };
+  const stale = () => { if(key) { key = ''; $('#sv').innerHTML = ''; $('#er').textContent = ''; } };   // 칸을 고치면 앞 미리보기·버튼을 지운다
+  $('#sa').oninput = () => { stale(); if(locFilled($('#sa').value)) { $('#sb').focus(); preview(); } };
+  $('#sb').oninput = () => { stale(); if(locFilled($('#sb').value)) { $('#sb').blur(); preview(); } };
+  $('#sa').onkeydown = e => { if(e.key === 'Enter') { $('#sb').focus(); preview(); } };
+  $('#sb').onkeydown = e => { if(e.key === 'Enter') preview(); };
+  setTimeout(() => $('#sa') && $('#sa').focus(), 50);
 }
 
 // ════════════ 재고 / 실사 (앱 StockTab · adjustMode) ════════════
@@ -1266,7 +1324,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1204092405';
+const WEB_VER = '1205140524';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
