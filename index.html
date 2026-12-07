@@ -697,7 +697,7 @@ function zpHtml(zps){
     + zps.map((b, i) => `<details class="card"><summary><div class="row"><span class="circ" style="background:${col(b.status)}">${esc(b.pallet_no)}</span><div style="flex:1">
       <b>파렛트 ${esc(b.pallet_no)} · ${esc(b.memo || b.src_loc)}</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${n(I(b.total_qty))}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div>
       ${b.note ? `<div class="mut sm c-red">⚠ ${esc(b.note)}</div>` : ''}</div></div></summary>
-      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div><b>${n(I(l.qty))}개</b></div>`).join('')}
+      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div>${stHold(l)}<b>${n(I(l.qty))}개</b></div>`).join('')}
       ${b.status === '대기' ? `<button class="pri" data-zp="${i}" style="width:100%;margin-top:8px">파렛트 ${esc(b.pallet_no)} 통째로 옮기기</button>` : ''}</div></details>`).join('');
 }
 
@@ -1204,13 +1204,15 @@ async function viewHouse(){
   $('#app').innerHTML = `<div class="row"><b style="flex:1">🏠 이사존 — 파렛트 장부</b><button class="lnk" id="rf">새로고침</button></div>
     <div class="mut sm" style="margin-bottom:8px">재고 탭에서 칸을 검색해 "이사 등록"으로 파렛트를 뜹니다.<br>풀 때는 파렛트를 누르고 목적지만 입력하면 전량이 나갑니다.</div>`
     + (rows.map((b, i) => `<details class="card"><summary><div class="row"><span class="circ" style="background:${col(b.status)}">${esc(b.pallet_no)}</span><div style="flex:1">
-      <b>${dayTag(b.created_at)}파렛트 ${esc(b.pallet_no)} — ${b.hold_loc && b.hold_loc !== '09-00-00-00' ? `<span class="pill w">입고존</span> ${esc(b.memo || '')}` : `${esc(b.src_loc)} 에서`}</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${esc(b.total_qty)}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div>${b.note ? `<div class="mut sm c-red">⚠ ${esc(b.note)}</div>` : ''}</div></div></summary>
-      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div><b>${esc(l.qty)}개</b></div>`).join('')}
+      <b>${dayTag(b.created_at)}파렛트 ${esc(b.pallet_no)} — ${b.hold_loc && b.hold_loc !== '09-00-00-00' ? `<span class="pill w">입고존</span> ${esc(b.memo || '')}` : `${esc(b.src_loc)} 에서${b.memo ? ` · ${esc(b.memo)}` : ''}`}${(b.lines || []).some(l => String(l.item_state || 'A') !== 'A') ? ' <span class="pill hold">🔒 보류</span>' : ''}</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${esc(b.total_qty)}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div>${b.note ? `<div class="mut sm c-red">⚠ ${esc(b.note)}</div>` : ''}</div></div></summary>
+      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div>${stHold(l)}<b>${esc(l.qty)}개</b></div>`).join('')}
       ${b.status === '대기' ? `<button class="pri" data-rel="${i}" style="width:100%;margin-top:8px">파렛트 ${esc(b.pallet_no)} 풀기 (새 자리로)</button>` : ''}</div></details>`).join('')
       || '<p class="mut" style="text-align:center;padding:30px">대기 중인 파렛트가 없습니다</p>');
   $('#rf').onclick = viewHouse;
   $('#app').querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => houseReleaseSheet(rows[+btn.dataset.rel], viewHouse));
 }
+// ★1207 보류(H 등) 줄 표시 — 파렛트 장부 줄의 item_state(옛 서버는 없음 → 표시 안 함)
+function stHold(l){ const st = String(l.item_state || 'A'); return st !== 'A' ? `<span class="pill hold" style="margin-right:6px">🔒 보류${st !== 'H' ? ' ' + esc(st) : ''}</span>` : ''; }
 function houseReleaseSheet(b, onDone){
   const zp = b.hold_loc && b.hold_loc !== '09-00-00-00';   // 1207 입고존 파렛트
   openSheet(`<h3>📤 파렛트 ${esc(b.pallet_no)} ${zp ? '통째로 옮기기' : '풀기'}</h3><div>${zp ? `입고존 파렛트 · ${esc(b.memo || '')}` : `${esc(b.src_loc)} 에서 뜬`} ${esc(b.n_item)}품목 ${esc(b.total_qty)}개</div>${b.note ? `<div class="err">⚠ ${esc(b.note)}</div>` : ''}
@@ -1341,7 +1343,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1207111858';
+const WEB_VER = '1207113037';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
