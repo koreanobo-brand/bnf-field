@@ -647,8 +647,9 @@ async function openGroup(g){
 async function viewIn(){
   $('#ttl').textContent = `입고존 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
-  let j, pre = null; try { [j, pre] = await Promise.all([rpc('mobile_inbound_stock', {p_shipper:S.shipper}),
-    rpc('mobile_pre_list', {p_shipper:S.shipper}).catch(e => ({ok:false, error:e.message}))]); }   // 1201 미등록 입고(WMS 전) · 1204 실패도 보여 줌
+  let j, pre = null, hl = null; try { [j, pre, hl] = await Promise.all([rpc('mobile_inbound_stock', {p_shipper:S.shipper}),
+    rpc('mobile_pre_list', {p_shipper:S.shipper}).catch(e => ({ok:false, error:e.message})),   // 1201 미등록 입고(WMS 전) · 1204 실패도 보여 줌
+    rpc('mobile_house_list', {p_shipper:S.shipper}).catch(() => null)]); }   // 1207 입고존 파렛트(통째 이동)
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if(S.tab !== 'in') return;
   S.inZone = j.zone || F().inZone; S.inspZone = j.inspect_zone || '';
@@ -656,6 +657,8 @@ async function viewIn(){
   S.preToday = (pre && pre.today) || today();      // 1204 서버 날짜(KST) — 옛 서버면 폰 날짜
   S.preRows = preSort((pre && pre.rows) || [], S.preToday);
   const rows = j.rows || [];
+  // 1207 입고존 파렛트 — 이사 장부 중 재고가 입고존에 있는 묶음(사용자 "입고존에서 처리는 이사모드처럼 로케이션통째로")
+  const zps = ((hl && hl.rows) || []).filter(b => (b.hold_loc || '') === S.inZone);
   const mode = LS.g('inbound_view', 'batch'), byItem = mode === 'item';
   const nw = noWonsam(), is06 = r => (r.zone || '') === '06-00-00-00';
   if(S.showW == null) { S.showW = true; S.showY = true; }
@@ -667,8 +670,8 @@ async function viewIn(){
   const card = r => `<div class="card sc ${nw?'':is06(r)?'bg-o6':r.wonsam===true?'bg-won':''}" data-i="${rows.indexOf(r)}">
       <div class="tt">${esc(r.item_code)} · ${esc(plainName(r))}${holdPill(r)}</div>
       <div class="mut">LOT ${esc(r.lot)} · ${pltTxt(r.qty, r.pallet_qty)} · ${esc(r.bu)}${r.valid_date?` · 유통 ${esc(r.valid_date)}`:''}${byItem && r.batch?`<br>📥 ${esc(r.batch)}`:''}</div>
-      ${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span> `:''}${!nw && r.wonsam_due?`<span class="pill">${esc(r.wonsam_due)}</span>`:''}</div>`;
-  let h = preHtml() + `<div class="row"><span class="mut" style="flex:1">입고존(${esc(S.inZone)}) 재고 · 갱신 ${esc(String(j.updated_at||'').replace('T',' '))}</span><button class="lnk" id="rf">새로고침</button></div>
+      ${I(r.held)>0?`<span class="pill w">파렛트 몫 ${n(I(r.held))}</span> `:''}${r.insp_sent?`<span class="pill w">검사존 ${esc(r.insp_sent)}</span> `:''}${!nw && r.wonsam_due?`<span class="pill">${esc(r.wonsam_due)}</span>`:''}</div>`;
+  let h = zpHtml(zps) + preHtml() + `<div class="row"><span class="mut" style="flex:1">입고존(${esc(S.inZone)}) 재고 · 갱신 ${esc(String(j.updated_at||'').replace('T',' '))}</span><button class="lnk" id="rf">새로고침</button></div>
     <div class="chips"><button data-m="batch" class="${!byItem?'on':''}">📅 날짜·제조사별</button><button data-m="item" class="${byItem?'on':''}">📦 상품별</button></div>`;
   if(S.whScope === '' && !nw) h += `<div class="row"><label class="ck" style="flex:1"><input type="checkbox" id="cw" ${S.showW?'checked':''}>원삼창고 (${nW})</label><label class="ck" style="flex:1"><input type="checkbox" id="cy" ${S.showY?'checked':''}>용인창고 (${nY})</label></div>`;
   if(!nw) h += '<div class="mut sm">🟩 원삼 · 🟨 06 회수중(원삼→용인)</div>';
@@ -677,12 +680,25 @@ async function viewIn(){
     h += `<details class="card" ${keys.length===1?'open':''}><summary class="gh">${byItem ? `📦 ${esc(k)} · ${esc(plainName(g[0]))} · ${g.length}줄 · ` : `📥 ${esc(k || '기타 (차수 미매칭)')} · ${g.length}품목 · `}${pltSum(g)}</summary><div class="inner">${g.map(card).join('')}</div></details>`; });
   $('#app').innerHTML = h;
   $('#rf').onclick = viewIn;
+  $('#app').querySelectorAll('[data-zp]').forEach(btn => btn.onclick = () => houseReleaseSheet(zps[+btn.dataset.zp], viewIn));
   if($('#preRe')) $('#preRe').onclick = viewIn;
   $('#app').querySelectorAll('[data-p]').forEach(c => c.onclick = () => { const [bi, li] = c.dataset.p.split(':').map(Number);
     const b = S.preRows[bi]; if(b && b.lines[li]) preSheet(b, b.lines[li], viewIn); });
   $('#app').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LS.s('inbound_view', b.dataset.m); viewIn(); });
   if($('#cw')) { $('#cw').onchange = e => { S.showW = e.target.checked; viewIn(); }; $('#cy').onchange = e => { S.showY = e.target.checked; viewIn(); }; }
   $('#app').querySelectorAll('[data-i]').forEach(c => c.onclick = () => moveSheet(rows[+c.dataset.i], '', viewIn));   // 요청 뒤 탭 자동 전환 안 함(0828)
+}
+
+// 1207 입고존 파렛트 띠 — 번호 · 출처 · 품목/수량 · 주의 글 · [통째로 옮기기](이사 풀기 창을 같이 씀)
+function zpHtml(zps){
+  if(!zps.length) return '';
+  const col = s => ({'대기':'#16a34a','풀기중':'#f59e0b','등록':'#f59e0b','실패':'#dc2626'})[s] || '#9ca3af';
+  return `<div class="card pre"><b>🧱 입고존 파렛트 (통째 이동)</b><div class="mut sm">파렛트째로만 옮깁니다 · 아래 재고의 '파렛트 몫'은 낱개로 빼지 마세요</div></div>`
+    + zps.map((b, i) => `<details class="card"><summary><div class="row"><span class="circ" style="background:${col(b.status)}">${esc(b.pallet_no)}</span><div style="flex:1">
+      <b>파렛트 ${esc(b.pallet_no)} · ${esc(b.memo || b.src_loc)}</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${n(I(b.total_qty))}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div>
+      ${b.note ? `<div class="mut sm c-red">⚠ ${esc(b.note)}</div>` : ''}</div></div></summary>
+      <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div><b>${n(I(l.qty))}개</b></div>`).join('')}
+      ${b.status === '대기' ? `<button class="pri" data-zp="${i}" style="width:100%;margin-top:8px">파렛트 ${esc(b.pallet_no)} 통째로 옮기기</button>` : ''}</div></details>`).join('');
 }
 
 // ════════════ 미등록 입고 (1201 · WMS 전 적치 기록 — 서버 mobile_pre_list·put·undo) ════════════
@@ -1185,10 +1201,10 @@ async function viewHouse(){
   catch(e){ $('#app').innerHTML = `<div class="err">연결 실패 — ${esc(e.message)}</div>`; return; }
   if(S.tab !== 'in') return;
   const rows = j.rows || [], col = s => ({'대기':'#16a34a','풀기중':'#f59e0b','등록':'#f59e0b','실패':'#dc2626'})[s] || '#9ca3af';
-  $('#app').innerHTML = `<div class="row"><b style="flex:1">🏠 이사존 (09-00-00-00) — 파렛트 장부</b><button class="lnk" id="rf">새로고침</button></div>
+  $('#app').innerHTML = `<div class="row"><b style="flex:1">🏠 이사존 — 파렛트 장부</b><button class="lnk" id="rf">새로고침</button></div>
     <div class="mut sm" style="margin-bottom:8px">재고 탭에서 칸을 검색해 "이사 등록"으로 파렛트를 뜹니다.<br>풀 때는 파렛트를 누르고 목적지만 입력하면 전량이 나갑니다.</div>`
     + (rows.map((b, i) => `<details class="card"><summary><div class="row"><span class="circ" style="background:${col(b.status)}">${esc(b.pallet_no)}</span><div style="flex:1">
-      <b>${dayTag(b.created_at)}파렛트 ${esc(b.pallet_no)} — ${esc(b.src_loc)} 에서</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${esc(b.total_qty)}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div></div></div></summary>
+      <b>${dayTag(b.created_at)}파렛트 ${esc(b.pallet_no)} — ${b.hold_loc && b.hold_loc !== '09-00-00-00' ? `<span class="pill w">입고존</span> ${esc(b.memo || '')}` : `${esc(b.src_loc)} 에서`}</b><div class="mut">${esc(b.status)} · ${esc(b.n_item)}품목 ${esc(b.total_qty)}개${b.error ? `<br><span class="err">⚠ ${esc(b.error)}</span>` : ''}</div>${b.note ? `<div class="mut sm c-red">⚠ ${esc(b.note)}</div>` : ''}</div></div></summary>
       <div class="inner">${(b.lines || []).map(l => `<div class="row" style="padding:4px 6px;border-bottom:1px solid var(--line)"><div style="flex:1;font-size:13.5px">${esc(l.item_code)}  ${esc(l.item_name || '')}<div class="mut">LOT ${esc(l.lot)}${l.valid_date ? ` · 유통 ${esc(l.valid_date)}` : ''}</div></div><b>${esc(l.qty)}개</b></div>`).join('')}
       ${b.status === '대기' ? `<button class="pri" data-rel="${i}" style="width:100%;margin-top:8px">파렛트 ${esc(b.pallet_no)} 풀기 (새 자리로)</button>` : ''}</div></details>`).join('')
       || '<p class="mut" style="text-align:center;padding:30px">대기 중인 파렛트가 없습니다</p>');
@@ -1196,7 +1212,8 @@ async function viewHouse(){
   $('#app').querySelectorAll('[data-rel]').forEach(btn => btn.onclick = () => houseReleaseSheet(rows[+btn.dataset.rel], viewHouse));
 }
 function houseReleaseSheet(b, onDone){
-  openSheet(`<h3>📤 파렛트 ${esc(b.pallet_no)} 풀기</h3><div>${esc(b.src_loc)} 에서 뜬 ${esc(b.n_item)}품목 ${esc(b.total_qty)}개</div>
+  const zp = b.hold_loc && b.hold_loc !== '09-00-00-00';   // 1207 입고존 파렛트
+  openSheet(`<h3>📤 파렛트 ${esc(b.pallet_no)} ${zp ? '통째로 옮기기' : '풀기'}</h3><div>${zp ? `입고존 파렛트 · ${esc(b.memo || '')}` : `${esc(b.src_loc)} 에서 뜬`} ${esc(b.n_item)}품목 ${esc(b.total_qty)}개</div>${b.note ? `<div class="err">⚠ ${esc(b.note)}</div>` : ''}
     <label>새 자리 로케이션 — 다 입력되면 바로 이동 (Q칸 불가)</label><input id="to" placeholder="01020304 (하이픈 없이 그대로)" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
     <button class="pri" id="send" style="width:100%;margin-top:12px">전량 풀기 요청</button><div class="err" id="er"></div>`);
   let busy = false, timer = null;
@@ -1324,7 +1341,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1205140524';
+const WEB_VER = '1207111858';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
