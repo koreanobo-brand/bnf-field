@@ -45,6 +45,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+/* 1218 사진 이어 올리기 — 맨 위 띠(미전송 N장) · 사진마다 ⏳ 대기 / ✓ 올라감 / ⚠ 막힘 */
+header{flex-wrap:wrap}
+#pqb{flex-basis:calc(100% + 32px);margin:6px -16px -10px;padding:7px 16px;background:var(--warnb);color:var(--warn);font-size:14px;font-weight:600;cursor:pointer}
+#pqb.bad{background:var(--badb);color:var(--bad)}
+.thumbs .pqs{position:absolute;left:3px;bottom:3px;background:#000b;color:#fff;font-style:normal;font-size:12px;line-height:18px;border-radius:6px;padding:0 4px}
+.thumbs .pqs.bad{background:var(--bad)}
 .err{color:var(--bad);font-size:14px;margin-top:8px}
 .toast{position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;z-index:30}
 .pill.hold{background:#fde2e2;color:#c62828;font-weight:600}
@@ -82,7 +88,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">BNF 현장</h1><span id="who" class="mut"></span></header>
+<header><h1 id="ttl">BNF 현장</h1><span id="who" class="mut"></span><div id="pqb" hidden></div></header>
 <main id="app"><p class="mut">불러오는 중…</p></main>
 <nav id="nav" hidden></nav>
 <script>
@@ -206,7 +212,9 @@ function viewSetup(msg=''){
 }
 
 async function login(){
+  await pqStart();      // 1218 사진 대기열(폰 저장소) 열기 — 화면 그리기 전에
   const j = await rpc('mobile_login', {});
+  PQ.stop = '';
   ['url','key','user','pin'].forEach(k => LS.s(k, S[k]));
   // 앱 applyAccount — 이름·역할·창고 권한·화주 전환 권한
   S.name = j.display_name || S.user; LS.s('name', S.name);
@@ -221,6 +229,7 @@ async function login(){
   $('#who').textContent = S.name;
   renderNav();
   $('#nav').hidden = false;
+  pqKick(true);        // 1218 폰에 남은 사진이 있으면 이어 올림
   if(Q.get('no')) { S.shipper = Q.get('s') || S.shipper; return openOrder(Q.get('d') || Q.get('w'), Q.get('w'), Q.get('no'), true); }
   if(Q.get('r')) { S.shipper = Q.get('s') || S.shipper; return openFromQR(Q.get('d'), Q.get('r')); }
   if(Q.get('q')) { try { const x = await rpc('mobile_qr', {p_code:Q.get('q')}); S.shipper = x.s || S.shipper; S.qrKind = x.k || ''; if(x.k === '작업장행') { S.qrKind = ''; history.replaceState(null, '', location.pathname); return viewWS(x.r, true); } return openFromQR(x.d, x.r); } catch(e) { toast(e.message); } }   // 1130 짧은 번호 QR
@@ -247,7 +256,7 @@ function renderNav(){
   $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.t));
 }
 function go(t){
-  closeSheet(); clearInterval(S.reqTimer);
+  closeSheet(); clearInterval(S.reqTimer); PQ.view = null;
   const ts = tabs(); const tab = ts.find(x => x.k === t) || ts[0];   // 지금 화주에 없는 탭이면 첫 탭
   S.tab = tab.k; LS.s('last_tab', tab.k);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab.k));
@@ -476,6 +485,7 @@ function shrink(file){
 function photoBox(){
   return `<label>사진(출고 사진 · 최대 ${S.photoMax || 30}장)</label>
     <input type="file" id="ph" accept="image/*" multiple>
+    ${PQ.db ? '' : '<div class="mut sm">이 폰은 사진 이어 올리기가 안 됩니다 — 다 올라갈 때까지 화면을 켜 두세요</div>'}
     <div class="thumbs" id="th"></div>`;
 }
 function bindPhotos(arr){
@@ -491,11 +501,273 @@ async function sendPhotos(arr, batch, w, no, btn, sent){
     sent.n = i + 1;   // 끊기면 같은 묶음으로 남은 것만 다시
   }
 }
+
+// ════════════ 1218 사진 이어 올리기 (사용자 "올리다가 휴대폰 끄면 사진 업로드가 중단되는데 계속 유지할 방법 없어?" · "237. 고쳐") ════════════
+// 설계 C:\종합보고\설계\모바일웹_사진대기열_설계_1218.md
+// · 사진을 고르면 한 장씩 줄여 폰 저장소(IndexedDB 'bnf_q')에 넣고, 뒤에서 한 장씩 올린다 → 화면이 꺼졌다 켜지거나 탭을 닫았다 열어도 이어 올린다.
+// · 사진마다 고유 키 → 서버 mobile_ob_photo2 가 같은 사진을 두 번 넣지 않는다(서버에 그 함수가 없으면 옛 mobile_ob_photo 로).
+// · [출고완료]는 그 묶음 사진이 다 올라간 뒤에 나간다(먼저 가면 늦게 온 사진이 메일에서 빠진다).
+// · IndexedDB 를 못 쓰는 폰은 옛 방식(메모리 + 누를 때 올림) 그대로.
+const PQ = {db:null, started:false, busy:false, again:false, fails:0, next:0, fly:null, old:false, stop:'', lock:null, lockReq:false, view:null};
+const PQ_DAYS = 3;     // 폰에 3일 넘게 남은 줄은 열 때 지움(서버도 72시간 뒤 완료 안 된 사진을 지움 · ob_mail.ORPHAN_HOURS)
+function pqOpen(){ return new Promise(res => { try {
+  const r = indexedDB.open('bnf_q', 1);
+  r.onupgradeneeded = () => { const db = r.result;
+    if(!db.objectStoreNames.contains('photo')) db.createObjectStore('photo', {keyPath:'key'});    // 사진 한 장
+    if(!db.objectStoreNames.contains('done')) db.createObjectStore('done', {keyPath:'batch'});    // 눌러 둔 [출고완료]
+    if(!db.objectStoreNames.contains('batch')) db.createObjectStore('batch', {keyPath:'id'}); };  // 오더가 지금 쓰는 묶음 번호
+  r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null);
+} catch(e){ res(null); } }); }
+function pqTx(st, mode, fn){ return new Promise((ok, ng) => { let out; try {
+  const t = PQ.db.transaction(st, mode), r = fn(t.objectStore(st));
+  if(r) r.onsuccess = () => { out = r.result; };
+  t.oncomplete = () => ok(out); t.onerror = t.onabort = () => ng(t.error || new Error('폰 저장소 오류'));
+} catch(e){ ng(e); } }); }
+const pqAll = st => pqTx(st, 'readonly', s => s.getAll()).then(x => x || []);
+const pqGet = (st, k) => pqTx(st, 'readonly', s => s.get(k));
+const pqPut = (st, v) => pqTx(st, 'readwrite', s => s.put(v));
+const pqDel = (st, k) => pqTx(st, 'readwrite', s => s.delete(k));
+const pqMine = async st => (await pqAll(st)).filter(x => x.user === S.user);   // 다른 작업자 줄은 그대로 둔다
+async function pqBatch(oid){       // 그 오더의 묶음 번호 — 첫 사진을 고를 때(또는 [출고완료] 때) 만들고 완료되면 지움
+  const id = S.user + '|' + oid, b = await pqGet('batch', id);
+  if(b && b.batch) return b.batch;
+  const nb = newBatch(); await pqPut('batch', {id, batch:nb, at:Date.now()}); return nb;
+}
+async function pqStart(){
+  if(PQ.started) return; PQ.started = true;
+  if(!window.indexedDB) return;
+  PQ.db = await pqOpen(); if(!PQ.db) return;
+  try { await pqPut('batch', {id:'__t', batch:'', at:0}); await pqDel('batch', '__t'); }   // 열리기만 하고 못 쓰는 폰(개인정보 보호 모드)
+  catch(e){ PQ.db = null; return; }
+  try { const old = Date.now() - PQ_DAYS * 864e5;
+    for(const [st, k] of [['photo', 'key'], ['done', 'batch'], ['batch', 'id']])
+      for(const x of await pqAll(st)) if((x.at || 0) < old) await pqDel(st, x[k]);
+  } catch(e){}
+  try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch(e){}
+  $('#pqb').onclick = pqSheet;
+  addEventListener('pageshow', () => pqKick(true));
+  addEventListener('online', () => pqKick(true));
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return;
+    if(PQ.fly && Date.now() - PQ.fly.at > 30000){ PQ.fly.kicked = true; PQ.fly.ctl.abort(); }   // 아이폰은 꺼진 사이 요청이 말없이 죽는다
+    pqKick(true); });
+  setInterval(() => pqKick(false), 15000);
+}
+function pqKick(reset){ if(!PQ.db) return; if(reset) PQ.next = 0; pqPump(); }
+// 사진 → 1600px JPEG(2MB 넘으면 1280px 로 한 번 더) + 작은 그림(160px)
+function shrink2(file){
+  return new Promise((ok, ng) => {
+    const img = new Image(); img.onerror = () => { URL.revokeObjectURL(img.src); ng(new Error('사진을 읽지 못했습니다')); };
+    img.onload = () => {
+      const draw = (m, q) => { const s = Math.min(1, m / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width*s)); c.height = Math.max(1, Math.round(img.height*s));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', q); c.width = c.height = 0; return u; };
+      let b64 = draw(1600, 0.82).split(',')[1];
+      if(b64.length > 2.8e6) b64 = draw(1280, 0.7).split(',')[1];
+      const thumb = draw(160, 0.6); URL.revokeObjectURL(img.src); ok({b64, thumb}); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+// 서버 부르기(대기열용) — 한 장 60초 제한 · ok:false 는 던지지 않고 돌려줌 · 함수가 서버에 없으면 e.missing · 끊김이면 e.net
+async function pqRpc(fn, body){
+  const ctl = new AbortController(), fly = {ctl, at:Date.now(), kicked:false}; PQ.fly = fly;
+  const tm = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const r = await fetch(`${S.url}/rest/v1/rpc/${fn}`, {method:'POST', signal:ctl.signal,
+      headers:{'apikey':S.key,'Authorization':'Bearer '+S.key,'Content-Type':'application/json'},
+      body: JSON.stringify({p_user:S.user, p_pin:S.pin, ...body})});
+    if(!r.ok){ const t = await r.text(), e = new Error(`서버 ${r.status} — ${t.slice(0, 120)}`);
+      e.missing = r.status === 404 || /PGRST202|42883|42501|permission denied/i.test(t); e.net = !e.missing; throw e; }
+    return await r.json();
+  } catch(e){
+    if(e.name === 'AbortError' || e instanceof TypeError){ const x = new Error('연결 끊김'); x.net = true; x.retry = fly.kicked; throw x; }
+    throw e;
+  } finally { clearTimeout(tm); if(PQ.fly === fly) PQ.fly = null; }
+}
+// 서버가 ok:false — 다시 해도 소용없는 답이면 그 줄을 '막힘'으로(끝없이 다시 보내지 않음)
+function pqBad(j){ const m = (j && j.error) || '실패';
+  if(m === '로그인 실패'){ PQ.stop = '로그인 실패 — 설정에서 다시 로그인하면 이어 올립니다'; const e = new Error(m); e.halt = true; throw e; }
+  if(/쌓였습니다/.test(m)){ const e = new Error(m); e.net = true; throw e; }    // 서버 쪽 일시 문제 — 간격 두고 다시
+  return m; }
+// 올리는 일꾼 — 한 번에 하나만 돈다. 순서: 빼기 → (사진이 다 올라간 묶음의) 출고완료 → 대기 사진(오래된 것부터 한 장씩)
+async function pqPump(){
+  if(!PQ.db || !S.user || !S.pin || PQ.stop) return;
+  if(PQ.busy){ PQ.again = true; return; }
+  if(Date.now() < PQ.next) return;
+  PQ.busy = true; PQ.again = false;
+  const run = async () => { for(let i = 0; i < 400; i++){ if(!(await pqStep())) break; await pqDraw(); } };
+  try { if(navigator.locks && navigator.locks.request) await navigator.locks.request('bnf_pq', {ifAvailable:true}, async l => { if(l) await run(); });
+        else await run(); }
+  catch(e){}
+  finally { PQ.busy = false; await pqDraw(); if(PQ.again){ PQ.again = false; setTimeout(pqPump, 0); } }
+}
+async function pqStep(){
+  try {
+    const ps = (await pqMine('photo')).sort((a, b) => a.at - b.at);
+    const rm = ps.find(x => x.state === '빼기'); if(rm) return await pqSendDel(rm);
+    const busyB = new Set(ps.filter(x => x.state === '대기' || x.state === '빼기').map(x => x.batch));
+    const dn = (await pqMine('done')).filter(x => x.state !== '막힘' && !busyB.has(x.batch)).sort((a, b) => a.at - b.at)[0];
+    if(dn) return await pqSendDone(dn, false);
+    const p = ps.find(x => x.state === '대기'); if(p) return await pqSendPhoto(p);
+    return false;
+  } catch(e){
+    if(e.retry) return true;                     // 화면이 다시 켜져 죽은 요청을 끊음 → 바로 다시
+    if(e.net){ PQ.fails++; PQ.next = Date.now() + [5, 15, 60][Math.min(PQ.fails, 3) - 1] * 1000; }   // 5초 → 15초 → 60초
+    return false;
+  }
+}
+async function pqSendPhoto(p){
+  const body = {p_shipper:p.shipper, p_wms:p.wms, p_no:p.no, p_batch:p.batch, p_b64:p.b64};
+  let j = null;
+  if(!PQ.old){ try { j = await pqRpc('mobile_ob_photo2', {...body, p_key:p.key}); } catch(e){ if(!e.missing) throw e; PQ.old = true; } }
+  if(PQ.old) j = await pqRpc('mobile_ob_photo', body);     // 서버가 아직 옛 판 — 옛 함수로(같은 사진 두 번 막기는 안 됨)
+  PQ.fails = 0;
+  const cur = await pqGet('photo', p.key);
+  if(j && j.ok === false){ if(cur){ cur.state = '막힘'; cur.err = pqBad(j); await pqPut('photo', cur); } return true; }
+  if(!cur){ p.state = '빼기'; p.b64 = ''; await pqPut('photo', p); return true; }   // 올라가는 사이 × 를 눌렀다 → 서버에서도 빼기
+  cur.state = '올라감'; cur.b64 = ''; cur.err = ''; await pqPut('photo', cur); return true;
+}
+async function pqSendDel(p){
+  let j;
+  try { j = await pqRpc('mobile_ob_photo_del', {p_shipper:p.shipper, p_batch:p.batch, p_key:p.key}); }
+  catch(e){ if(!e.missing) throw e; j = {ok:false, error:'서버가 옛 판이라 이미 올라간 사진은 뺄 수 없습니다'}; }
+  PQ.fails = 0;
+  if(j && j.ok === false){ p.state = '올라감'; p.err = '빼기 못 함 — ' + pqBad(j); await pqPut('photo', p); toast(p.err); return true; }
+  await pqDel('photo', p.key); return true;
+}
+async function pqSendDone(dn, direct){
+  const ps = (await pqAll('photo')).filter(x => x.batch === dn.batch);
+  const j = await pqRpc(dn.kind === 'grp' ? 'mobile_ob_done_group' : 'mobile_ob_done', dn.kind === 'grp'
+    ? {p_shipper:dn.shipper, p_keys:dn.keys, p_batch:dn.batch} : {p_shipper:dn.shipper, p_wms:dn.wms, p_no:dn.no, p_batch:dn.batch});
+  PQ.fails = 0;
+  const up = ps.filter(x => x.state === '올라감').length, bad = ps.filter(x => x.state === '막힘').length;
+  if(j && j.ok === false){
+    const m = pqBad(j);
+    if(/이미 (모두 )?완료된 오더/.test(m)){       // 다른 폰이 먼저 누름 — 이 묶음 사진은 메일에 안 붙는다
+      await pqClear(dn); toast(`${dn.label} — 다른 사람이 먼저 완료했습니다${up ? ` · 사진 ${up}장은 안 붙었습니다` : ''}`); pqAfter(dn); return true; }
+    if(direct) throw new Error(m);
+    dn.state = '막힘'; dn.err = m; await pqPut('done', dn); toast(`${dn.label} 출고완료 못 함 — ${m}`); return true;
+  }
+  await pqClear(dn);
+  const n = j.photo_n ?? up;
+  toast(`${dn.label} 출고완료${j.skipped ? ` · ${j.skipped}건은 이미 완료` : ''}${n ? ` — 사진 ${n}장은 곧 메일로 갑니다` : ''}${bad ? ` · 못 올린 사진 ${bad}장` : ''}`);
+  pqAfter(dn); return true;
+}
+async function pqClear(dn){
+  for(const x of (await pqAll('photo')).filter(x => x.batch === dn.batch)) await pqDel('photo', x.key);
+  await pqDel('done', dn.batch);
+  const b = await pqGet('batch', dn.bid); if(b && b.batch === dn.batch) await pqDel('batch', dn.bid);
+}
+function pqAfter(dn){ if(PQ.view && PQ.view.oid === dn.oid) PQ.view.reload(); }
+// 맨 위 띠 · 지금 열린 오더의 사진 그림 · 화면 꺼짐 막기(올릴 것이 남은 동안만)
+async function pqDraw(){
+  if(!PQ.db) return;
+  let ps, ds; try { ps = await pqMine('photo'); ds = await pqMine('done'); } catch(e){ return; }
+  const wait = ps.filter(x => x.state === '대기').length, rm = ps.filter(x => x.state === '빼기').length,
+        bad = ps.filter(x => x.state === '막힘').length + ds.filter(x => x.state === '막힘').length,
+        dw = ds.filter(x => x.state !== '막힘').length;
+  const b = $('#pqb');
+  if(b){ const t = [];
+    if(wait) t.push(`미전송 사진 ${wait}장`); if(dw) t.push(`완료 대기 ${dw}건`); if(rm) t.push(`빼기 ${rm}장`); if(bad) t.push(`⚠ 막힘 ${bad}`);
+    if(PQ.stop && (wait || dw || rm)) t.push(PQ.stop);
+    b.hidden = !t.length; b.textContent = t.join(' · ') + '  ›'; b.classList.toggle('bad', !!(bad || PQ.stop)); }
+  pqWakeLock(!!(wait || rm || dw) && !PQ.stop);
+  if(PQ.view && PQ.view.draw) PQ.view.draw(ps, ds);
+}
+// 덤 — 올리는 동안 화면이 저절로 꺼지지 않게(아이폰 16.4~ · 전원 버튼은 못 막음 → 그건 위 이어 올리기가 받는다)
+async function pqWakeLock(on){
+  try {
+    if(on){ if(PQ.lock || PQ.lockReq || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+      PQ.lockReq = true; const l = await navigator.wakeLock.request('screen'); PQ.lockReq = false; PQ.lock = l;
+      l.addEventListener('release', () => { if(PQ.lock === l) PQ.lock = null; }); }
+    else if(PQ.lock){ const l = PQ.lock; PQ.lock = null; await l.release(); }
+  } catch(e){ PQ.lockReq = false; }
+}
+// 오더 화면에 붙이기 — v = {oid, label, shipper, wms, no, max, reload, done(버튼), after}
+function pqBind(v){
+  PQ.view = v; v.n = 0; v.wait = 0; v.doneTxt = v.done ? v.done.textContent : '';
+  v.draw = (ps, ds) => {
+    if(PQ.view !== v) return;
+    const mine = ps.filter(p => p.oid === v.oid && p.state !== '빼기').sort((a, b) => a.at - b.at);
+    v.n = mine.length; v.wait = mine.filter(p => p.state === '대기').length;
+    const th = $('#th');
+    if(th){ th.innerHTML = mine.map(p => `<span style="position:relative;display:inline-block"><img src="${p.thumb}"><i class="pqs${p.state === '막힘' ? ' bad' : ''}">${p.state === '올라감' ? '✓' : p.state === '막힘' ? '⚠' : '⏳'}</i><b data-x="${esc(p.key)}" style="position:absolute;right:0;top:0;background:#0008;color:#fff;padding:0 5px;cursor:pointer">×</b></span>`).join('');
+      th.querySelectorAll('[data-x]').forEach(x => x.onclick = () => pqRemove(x.dataset.x)); }
+    const dq = ds.find(x => x.oid === v.oid);
+    if(v.done){
+      if(dq){ v.dq = true; v.done.disabled = true;
+        v.done.textContent = dq.state === '막힘' ? `완료 못 함 — ${dq.err}` : v.wait ? `사진 ${v.wait}장 남음 — 다 올라가면 완료됩니다` : '완료 보내는 중'; }
+      else if(v.dq){ v.dq = false; v.done.disabled = false; v.done.textContent = v.doneTxt; }
+    }
+  };
+  // 고른 사진을 줄여 넣는 동안(몇 초) [출고완료]를 누르면 사진 없이 완료가 먼저 갈 수 있다 → 넣는 일을 줄 세우고(v.addP) 완료는 그 뒤에
+  $('#ph').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if(!fs.length) return;
+    v.adding = (v.adding || 0) + fs.length;
+    const p = (v.addP || Promise.resolve()).then(() => pqAdd(v, fs)).catch(() => {}).then(() => { v.adding -= fs.length; if(v.addP === p) v.addP = null; if(v.after) v.after(); });
+    v.addP = p; };
+  pqDraw();
+}
+async function pqAdd(v, files){
+  const batch = await pqBatch(v.oid), bid = S.user + '|' + v.oid;
+  let have = (await pqMine('photo')).filter(p => p.batch === batch && p.state !== '빼기').length, over = 0;
+  for(const f of files){                  // 한 장씩 차례로 줄인다(한꺼번에 줄이면 아이폰이 메모리 부족으로 페이지를 죽인다)
+    if(have >= v.max){ over++; continue; }
+    try { const {b64, thumb} = await shrink2(f);
+      await pqPut('photo', {key:'k' + newBatch(), batch, bid, oid:v.oid, label:v.label, shipper:v.shipper, user:S.user,
+                            wms:v.wms, no:v.no, b64, thumb, state:'대기', err:'', at:Date.now()});
+      have++; await pqDraw(); pqKick(false);
+    } catch(x){ toast(x.message); }
+  }
+  if(over) toast(`사진은 ${v.max}장까지입니다`);
+  await pqDraw();
+}
+async function pqRemove(key){
+  const p = await pqGet('photo', key); if(!p) return;
+  if(p.state === '올라감'){ p.state = '빼기'; await pqPut('photo', p); } else await pqDel('photo', key);   // 안 올라간 것 = 폰에서만 지움
+  await pqDraw(); pqKick(false);
+}
+// [출고완료] — 대기 사진이 없으면 그 자리에서 바로(지금과 같은 느낌) · 남았으면 대기열에 넣고 사진 뒤에 저절로
+async function pqDone(v, b, x){
+  while(v.addP){ b.textContent = `사진 넣는 중… (${v.adding || 0}장)`; await v.addP; }   // 고른 사진이 대기열에 다 들어간 뒤
+  const batch = await pqBatch(v.oid), bid = S.user + '|' + v.oid;
+  const dn = {batch, bid, oid:v.oid, label:v.label, shipper:v.shipper, user:S.user, kind:x.kind, wms:x.wms || '', no:x.no || '',
+              keys:x.keys || '', state:'대기', err:'', at:Date.now()};
+  const left = (await pqMine('photo')).filter(p => p.batch === batch && (p.state === '대기' || p.state === '빼기')).length;
+  if(left){ await pqPut('done', dn); b.textContent = `사진 ${left}장 남음 — 다 올라가면 완료됩니다`; await pqDraw(); pqKick(true); return; }
+  b.textContent = '완료 보내는 중';
+  try { await pqSendDone(dn, true); }
+  catch(e){
+    if(e.net){ await pqPut('done', dn); await pqDraw(); b.textContent = '연결 끊김 — 연결되면 저절로 완료됩니다'; pqKick(false); return; }
+    b.disabled = false; b.textContent = v.doneTxt || '출고완료'; const er = $('#er'); if(er) er.textContent = e.message;
+  }
+}
+// 띠를 누르면 — 오더별로 남은 것 · [지금 올리기] · 막힌 것 다시/지우기
+async function pqSheet(){
+  const ps = await pqMine('photo'), ds = await pqMine('done'), by = {};
+  const o = k => by[k] = by[k] || {label:'', w:0, up:0, bad:0, rm:0, errs:[], done:null};
+  ps.forEach(p => { const x = o(p.oid); x.label = x.label || p.label;
+    if(p.state === '대기') x.w++; else if(p.state === '올라감') x.up++; else if(p.state === '빼기') x.rm++; else { x.bad++; x.errs.push(p.err); } });
+  ds.forEach(d => { const x = o(d.oid); x.label = x.label || d.label; x.done = d; if(d.state === '막힘') x.errs.push('출고완료: ' + d.err); });
+  const ks = Object.keys(by);
+  openSheet(`<h3>사진 이어 올리기</h3><div class="mut">폰에 남아 있는 사진입니다. 화면이 켜져 있으면 저절로 올라갑니다.</div>
+    ${PQ.stop ? `<div class="err">${esc(PQ.stop)}</div>` : ''}
+    ${ks.map((k, i) => { const x = by[k]; return `<div class="card" style="margin-top:8px"><b>${esc(x.label || k)}</b>
+      <div class="mut">대기 ${x.w}장 · 올라감 ${x.up}장${x.rm ? ` · 빼기 ${x.rm}장` : ''}${x.bad ? ` · ⚠ 막힘 ${x.bad}장` : ''}${x.done ? ` · 출고완료 ${x.done.state === '막힘' ? '⚠ 못 보냄' : '대기'}` : ''}</div>
+      ${x.errs.length ? `<div class="err sm">${esc([...new Set(x.errs)].join(' / '))}</div><div class="row"><button class="lnk" data-re="${i}">다시 보내기</button><button class="lnk" data-rm="${i}" style="color:var(--bad)">막힌 것 지우기</button></div>` : ''}</div>`; }).join('') || '<p class="mut">남은 것 없음</p>'}
+    <button class="pri" id="pqGo" style="width:100%;margin-top:10px">지금 올리기</button><button class="lnk" id="pqX" style="width:100%;margin-top:6px">닫기</button>`);
+  $('#pqGo').onclick = () => { PQ.stop = ''; PQ.fails = 0; closeSheet(); pqKick(true); toast('올리는 중 — 화면을 켜 두세요'); };
+  $('#pqX').onclick = closeSheet;
+  const fix = async (i, re) => { const k = ks[i];
+    for(const p of ps.filter(p => p.oid === k && p.state === '막힘')){ if(re){ p.state = '대기'; p.err = ''; await pqPut('photo', p); } else await pqDel('photo', p.key); }
+    const d = ds.find(d => d.oid === k && d.state === '막힘'); if(d){ if(re){ d.state = '대기'; d.err = ''; await pqPut('done', d); } else await pqDel('done', d.batch); }
+    await pqDraw(); pqKick(true); pqSheet(); };
+  document.querySelectorAll('[data-re]').forEach(x => x.onclick = () => fix(+x.dataset.re, true));
+  document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { if(confirm('막힌 사진·완료를 폰에서 지웁니다(서버로 안 갑니다).')) fix(+x.dataset.rm, false); });
+}
 const itemRows = rows => rows.map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plainName(x) || x.item_code)}${holdPill(x)}<div class="mut">${esc(x.item_code)}${String(x.lot)==='*'?'':` · ${esc(x.lot)}`}</div></td>
        <td style="text-align:right">${n(x.qty)}${x.unit_per_box?`<div class="mut">${boxTxt(+x.qty, x.unit_per_box)}</div>`:''}</td></tr>`).join('');
 
 async function openOrder(d, w, no, fromQR=false){
-  $('#ttl').textContent = `출고 ${no}`;
+  PQ.view = null; $('#ttl').textContent = `출고 ${no}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   try {
     if(fromQR || !S.date) { S.date = d; }
@@ -519,10 +791,16 @@ async function openOrder(d, w, no, fromQR=false){
       <div class="card">${act}</div><div class="card"><table>${itemRows(it.rows || [])}</table></div>`;
     $('#back').onclick = $('#hd').onclick = () => { history.replaceState(null, '', location.pathname); S.lastNo = no; go('out'); };
     const ph = [], sent = {n:0}; let batch = null;
-    if($('#ph')) bindPhotos(ph);
+    // 1218 폰 저장소를 쓸 수 있으면 사진 대기열(고르는 즉시 뒤에서 올림 · 이어 올리기) · 못 쓰면 옛 방식
+    const qv = PQ.db && $('#ph') ? {oid:`${S.shipper}|${w}|${no}`, label:r.receiver, shipper:S.shipper, wms:w, no, max:S.photoMax || 30,
+                                   reload:() => openOrder(d, w, no), done:$('#done')} : null;
+    if(qv) pqBind(qv); else if($('#ph')) bindPhotos(ph);
+    const phN = () => qv ? (qv.n || 0) + (qv.adding || 0) : ph.length;
     if($('#done')) $('#done').onclick = async e => {
-      if(!S.qrQuick && !confirm(`${r.receiver}\n이 오더를 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
-      const b = e.target; b.disabled = true; batch = batch || newBatch();
+      if(!S.qrQuick && !confirm(`${r.receiver}\n이 오더를 출고완료로 표시합니다.${phN()?`\n사진 ${phN()}장은 화주에게 메일로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
+      const b = e.target; b.disabled = true;
+      if(qv) return pqDone(qv, b, {kind:'one', wms:w, no});
+      batch = batch || newBatch();
       try { await sendPhotos(ph, batch, w, no, b, sent); b.textContent = '완료 보내는 중';
         const j = await rpc('mobile_ob_done', {p_shipper:S.shipper, p_wms:w, p_no:no, p_batch:batch});
         toast(ph.length ? `출고완료 — 사진 ${j.photo_n ?? ph.length}장은 곧 메일로 갑니다` : '출고완료'); openOrder(d, w, no);
@@ -575,10 +853,10 @@ async function openOrder(d, w, no, fromQR=false){
     }
     const pick = () => {
       if(!$('#done')) return;
-      openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${ph.length?` · 사진 ${ph.length}장 골라 둠`:''}</div>
+      openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${phN()?` · 사진 ${phN()}장 골라 둠`:''}</div>
         ${r.work && !r.done && !wsRecv ? '<button class="pri" id="qR" style="width:100%;margin-top:12px;padding:16px;font-size:18px">📥 작업장 받음</button>' : ''}
-        <button class="pri" id="qD" style="width:100%;margin-top:12px;padding:16px;font-size:18px">✅ 출고완료${ph.length?` (사진 ${ph.length}장)`:' (사진 없음)'}</button>
-        <button id="qP" style="width:100%;margin-top:8px;padding:16px;font-size:18px">📷 사진 ${ph.length?'더 ':''}첨부</button>
+        <button class="pri" id="qD" style="width:100%;margin-top:12px;padding:16px;font-size:18px">✅ 출고완료${phN()?` (사진 ${phN()}장)`:' (사진 없음)'}</button>
+        <button id="qP" style="width:100%;margin-top:8px;padding:16px;font-size:18px">📷 사진 ${phN()?'더 ':''}첨부</button>
         ${$('#work')?'<button id="qW" style="width:100%;margin-top:8px;padding:16px;font-size:18px">🛠 작업장으로 감</button>':''}
         <button class="lnk" id="qX" style="width:100%;margin-top:8px">닫기(화면 보기)</button>`);
       $('#qD').onclick = () => { closeSheet(); S.qrQuick = true; $('#done').click(); S.qrQuick = false; };
@@ -588,8 +866,9 @@ async function openOrder(d, w, no, fromQR=false){
       $('#qX').onclick = closeSheet;
     };
     if(fromQR && $('#done')) {
-      const old = $('#ph').onchange;
-      $('#ph').onchange = e => { old(e); if(ph.length) pick(); };   // 사진 고르면 다시 세 버튼(완료에 장수 표시)
+      if(qv) qv.after = () => { if(phN()) pick(); };     // 1218 대기열 — 사진을 다 넣은 뒤 세 버튼
+      else { const old = $('#ph').onchange;
+        $('#ph').onchange = e => { old(e); if(ph.length) pick(); }; }   // 사진 고르면 다시 세 버튼(완료에 장수 표시)
       pick();
     }
   } catch(e){ $('#app').innerHTML = `<button id="back">‹ 목록</button><div class="err">${esc(e.message)}</div>`; $('#back').onclick = () => go('out'); }
@@ -597,7 +876,7 @@ async function openOrder(d, w, no, fromQR=false){
 
 // 편의점 등 묶음 — 펼치면 오더별 품목 · [출고완료] 한 번에(mobile_ob_done_group) · 작업장 · 되돌리기(누름 번호마다 한 번)
 async function openGroup(g){
-  $('#ttl').textContent = `${g}`;
+  PQ.view = null; $('#ttl').textContent = `${g}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   let list; try { list = await rpc('mobile_outbound', {p_date:S.date, p_shipper:S.shipper}); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
@@ -617,11 +896,19 @@ async function openGroup(g){
   $('#back').onclick = () => go('out');
   rs.forEach((r, i) => rpc('mobile_outbound_items', {p_date:S.date, p_no:r.outbound_no, p_shipper:S.shipper, p_wms:r.wms_date||''})
     .then(j => { const t = $('#it'+i); if(t) t.innerHTML = itemRows(j.rows || []); }).catch(() => {}));
-  const ph = [], sent = {n:0}; let batch = null; if($('#ph')) bindPhotos(ph);
+  const ph = [], sent = {n:0}; let batch = null;
+  const lead0 = todo[0] || {};      // 1218 대기열 — 묶음은 날짜·묶음 이름으로 한 줄 · 사진은 대표(첫 건) 번호로 올림(서버는 묶음 번호로 붙임)
+  const qv = PQ.db && $('#ph') ? {oid:`${S.shipper}|${S.date}|grp:${g}`, label:`${g} ${todo.length}건`, shipper:S.shipper,
+                                 wms:lead0.wms_date || '', no:lead0.outbound_no || '', max:list.photo_max || S.photoMax || 30,
+                                 reload:() => openGroup(g), done:$('#gd')} : null;
+  if(qv) pqBind(qv); else if($('#ph')) bindPhotos(ph);
+  const phN = () => qv ? (qv.n || 0) + (qv.adding || 0) : ph.length;
   const keys = xs => xs.map(r => `${r.outbound_no}|${r.wms_date||''}`).join(',');
   if($('#gd')) $('#gd').onclick = async e => {
-    if(!confirm(`${g} ${todo.length}건 출고완료\n${todo.map(x => x.receiver).join('\n')}\n\n모두 출고완료로 표시합니다.${ph.length?`\n사진 ${ph.length}장은 화주에게 메일 1통으로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
-    const b = e.target; b.disabled = true; batch = batch || newBatch(); const lead = todo[0];
+    if(!confirm(`${g} ${todo.length}건 출고완료\n${todo.map(x => x.receiver).join('\n')}\n\n모두 출고완료로 표시합니다.${phN()?`\n사진 ${phN()}장은 화주에게 메일 1통으로 보냅니다.`:'\n(사진 없음 — 메일은 안 갑니다)'}`)) return;
+    const b = e.target; b.disabled = true;
+    if(qv) return pqDone(qv, b, {kind:'grp', wms:lead0.wms_date || '', no:lead0.outbound_no || '', keys:keys(todo)});
+    batch = batch || newBatch(); const lead = todo[0];
     try { await sendPhotos(ph, batch, lead.wms_date, lead.outbound_no, b, sent); b.textContent = '완료 보내는 중';
       const j = await rpc('mobile_ob_done_group', {p_shipper:S.shipper, p_keys: keys(todo), p_batch:batch});
       toast(`${g} ${j.done ?? todo.length}건 출고완료${j.skipped?` · ${j.skipped}건은 이미 완료`:''}${ph.length?' — 사진은 곧 메일로 갑니다':''}`); openGroup(g);
@@ -1358,11 +1645,16 @@ function viewSet(){
   if($('#wh')) $('#wh').onchange = e => { S.warehouse = e.target.value; LS.s('warehouse', S.warehouse);
     toast(S.warehouse === 'wonsam' ? '원삼창고 모드 — 목적지는 원삼 구역(AA~ZZ) 칸만 받습니다' : '용인창고 모드 — 원삼 구역 칸은 목적지로 막습니다'); viewSet(); };
   $('#hm').onchange = e => { S.house = e.target.checked; LS.s('house_mode', S.house ? '1' : ''); renderNav(); go('set'); };
-  $('#lo').onclick = () => { LS.s('pin', ''); S.pin = ''; viewSetup(); };
+  $('#lo').onclick = async () => {
+    if(PQ.db){ const left = (await pqMine('photo')).filter(p => p.state === '대기' || p.state === '빼기').length, dl = (await pqMine('done')).length;   // 1218
+      if((left || dl) && !confirm(`아직 안 올라간 사진 ${left}장${dl ? ` · 완료 대기 ${dl}건` : ''}이 있습니다.
+로그아웃하면 멈췄다가, 같은 작업자로 다시 로그인하면 이어 올립니다.
+로그아웃할까요?`)) return; }
+    LS.s('pin', ''); S.pin = ''; viewSetup(); };
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1207180242';
+const WEB_VER = '1218142115';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
