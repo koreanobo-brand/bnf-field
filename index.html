@@ -386,13 +386,36 @@ function qrDate(d){
   if(t - now > 180*864e5) y--; else if(now - t > 180*864e5) y++;
   return `${y}-${m[1]}-${m[2]}`;
 }
+// ★1221 마녀 새 창고 사업부(C0042-1~7)·온라인 밀크런(C0045) — 서버 rows_x 를 옛 rows 에 끼워 지금 화면 그대로
+//   (사용자 "다 나와야지" · "사업부를 구분짓지말고 모바일로는 그냥 한번에 기존처럼") · 창고 딱지·사업부 글자·묶음 없음
+//   번호는 '번호@사업부' 로 서버에만 넘기고(완료·사진·출발·작업장이 그 사업부로 기록) 화면엔 번호만(shownNo)
+//   옛 서버(rows_x 없음) = 아무것도 안 바뀜
+const shownNo = no => String(no ?? '').split('@')[0];
+function obMerge(j){
+  if(!j || j._x) return j;
+  j._x = true;
+  const xs = (j.rows_x || []).map(r => Object.assign({}, r, {outbound_no: `${r.outbound_no}@${r.bu}`}));
+  if(xs.length){       // 받는 곳 → 출고번호 순 자리에 끼움(옛 줄 순서는 그대로)
+    const out = (j.rows || []).slice(), key = r => [String(r.receiver || ''), shownNo(r.outbound_no)];
+    const gt = (a, b) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+    xs.forEach(x => { const kx = key(x), i = out.findIndex(r => gt(key(r), kx)); if(i < 0) out.push(x); else out.splice(i, 0, x); });
+    j.rows = out;
+  }
+  if((j.dates_x || []).length){   // 날짜 건수 = 숫자 하나(합침)
+    const ds = (j.dates || []).map(d => Object.assign({}, d));
+    j.dates_x.forEach(x => { const d = ds.find(d => d.out_date === x.out_date); if(d) d.n = I(d.n) + I(x.x_n); else ds.push({out_date:x.out_date, n:I(x.x_n), b2c_n:0}); });
+    ds.sort((a, b) => a.out_date < b.out_date ? -1 : a.out_date > b.out_date ? 1 : 0);
+    j.dates = ds;
+  }
+  return j;
+}
 const qrNorm = x => String(x || '').replace(/\(.*?\)/g, '').replace(/[\s_\-]/g, '').replace(/\d{4}$/, '').toLowerCase();
 async function openFromQR(d, r){
   history.replaceState(null, '', location.pathname);
   const day = qrDate(d); if(day) S.date = day;
   S.tab = 'out'; renderNav();
   $('#ttl').textContent = 'QR 찾는 중'; $('#app').innerHTML = '<p class="mut">작업지 건을 찾는 중…</p>';
-  let j; try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
+  let j; try { j = obMerge(await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper})); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   const k = qrNorm(r), rows = j.rows || [];
   // 1130 사용자 "기타출고 택배 qr 로 찍었더니 못찾았다는데" — 묶음 서류(택배·쿠팡 쉽먼트·편의점)는 받는 사람 이름이 없으니 묶음으로 연다
@@ -412,7 +435,7 @@ async function openFromQR(d, r){
   $('#ttl').textContent = `QR · ${r}`;
   $('#app').innerHTML = `<p class="mut">${esc(S.date.slice(5))} '${esc(r)}' ${hit.length}건 — 누를 건을 고르세요</p>` + hit.map(x =>
     `<div class="card" data-no="${esc(x.outbound_no)}" data-w="${esc(x.wms_date)}"><div class="big">${esc(x.receiver)}</div>
-     <div class="mut">${esc(x.outbound_no)} · ${n(x.qty)}개${x.done?' · ✅ 완료':x.work?' · 🛠 작업장':' · ⬜ 미완료'}</div></div>`).join('')
+     <div class="mut">${esc(shownNo(x.outbound_no))} · ${n(x.qty)}개${x.done?' · ✅ 완료':x.work?' · 🛠 작업장':' · ⬜ 미완료'}</div></div>`).join('')
     + '<button id="all" style="margin-top:8px">전체 목록</button>';
   $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no, true));
   $('#all').onclick = () => go('out');
@@ -422,7 +445,7 @@ async function viewOut(){
   $('#ttl').textContent = `출고 · ${shName()}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   let j;
-  try { j = await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper}); }
+  try { j = obMerge(await rpc('mobile_outbound', {p_date: S.date, p_shipper: S.shipper})); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if(S.tab !== 'out') return;
   S.date = j.date; S.photoMax = j.photo_max || 30;
@@ -451,7 +474,7 @@ async function viewOut(){
   });
   singles.forEach(r => { let h = '';
     h += `<div class="card" data-no="${esc(r.outbound_no)}" data-w="${esc(r.wms_date)}"><div class="row"><div style="flex:1">
-      <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(r.outbound_no)} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==j.date?` · <b style="color:var(--warn)">🗓 ${esc(r.wms_date.slice(5))}에서 변경</b>`:''}</div>
+      <div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div><div class="mut">${esc(shownNo(r.outbound_no))} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==j.date?` · <b style="color:var(--warn)">🗓 ${esc(r.wms_date.slice(5))}에서 변경</b>`:''}</div>
       <div style="margin-top:4px">${outCheck()?st(r)+' ':''}${stChip(String(r.state||''))}</div></div><span>›</span></div></div>`;
     cards.push({k: rk(r), h});
   });
@@ -767,11 +790,11 @@ const itemRows = rows => rows.map(x => `<tr><td>${esc(x.loc)}</td><td>${esc(plai
        <td style="text-align:right">${n(x.qty)}${x.unit_per_box?`<div class="mut">${boxTxt(+x.qty, x.unit_per_box)}</div>`:''}</td></tr>`).join('');
 
 async function openOrder(d, w, no, fromQR=false){
-  PQ.view = null; $('#ttl').textContent = `출고 ${no}`;
+  PQ.view = null; $('#ttl').textContent = `출고 ${shownNo(no)}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
   try {
     if(fromQR || !S.date) { S.date = d; }
-    const [list, it] = await Promise.all([rpc('mobile_outbound', {p_date:d, p_shipper:S.shipper}),
+    const [list, it] = await Promise.all([rpc('mobile_outbound', {p_date:d, p_shipper:S.shipper}).then(obMerge),
                                           rpc('mobile_outbound_items', {p_date:d, p_no:no, p_shipper:S.shipper, p_wms:w})]);
     S.photoMax = list.photo_max || 30;
     const r = (list.rows || []).find(x => x.outbound_no === no && x.wms_date === w);
@@ -786,7 +809,7 @@ async function openOrder(d, w, no, fromQR=false){
       ${photoBox()}<div class="row" style="margin-top:10px"><button class="pri" id="done" style="flex:1">출고완료</button>${r.work?'':'<button id="work">작업장으로 감 · 출고 아님</button>'}</div><div class="err" id="er"></div>`;
     $('#app').innerHTML = `<button id="back">‹ 목록</button>
       <div class="card" id="hd" style="margin-top:10px;cursor:pointer"><div class="row"><div style="flex:1"><div class="big">${esc(r.receiver)}${r.mall?` <span class="mall">${esc(mallShort(r.mall))}</span>`:''}</div>
-      <div class="mut">${esc(no)} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==d?` · 🗓 ${esc(r.wms_date.slice(5))}에서 변경`:''}</div>
+      <div class="mut">${esc(shownNo(no))} · ${n(r.qty)}개 · ${r.items_n}품목 · ${I(r.locs_n)}칸${r.plt?` · ${r.plt}파렛트`:''}${r.wms_date && r.wms_date!==d?` · 🗓 ${esc(r.wms_date.slice(5))}에서 변경`:''}</div>
       <div style="margin-top:4px">${stChip(String(r.state||''))}</div></div><span>⌃</span></div></div>
       <div class="card">${act}</div><div class="card"><table>${itemRows(it.rows || [])}</table></div>`;
     $('#back').onclick = $('#hd').onclick = () => { history.replaceState(null, '', location.pathname); S.lastNo = no; go('out'); };
@@ -841,7 +864,7 @@ async function openOrder(d, w, no, fromQR=false){
     if(fromQR && S.qrKind === '명세서') {
       S.qrKind = '';
       if(!r.depart) {
-        openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개 · 거래명세서 QR</div>
+        openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(shownNo(no))} · ${n(r.qty)}개 · 거래명세서 QR</div>
           <button class="pri" id="qG" style="width:100%;margin-top:12px;padding:18px;font-size:19px">🚚 차량 출발</button>
           <button class="lnk" id="qX" style="width:100%;margin-top:8px">닫기(화면 보기)</button>`);
         $('#qG').onclick = async () => { $('#qG').disabled = true;
@@ -853,7 +876,7 @@ async function openOrder(d, w, no, fromQR=false){
     }
     const pick = () => {
       if(!$('#done')) return;
-      openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(no)} · ${n(r.qty)}개${phN()?` · 사진 ${phN()}장 골라 둠`:''}</div>
+      openSheet(`<h3>${esc(r.receiver)}</h3><div class="mut">${esc(shownNo(no))} · ${n(r.qty)}개${phN()?` · 사진 ${phN()}장 골라 둠`:''}</div>
         ${r.work && !r.done && !wsRecv ? '<button class="pri" id="qR" style="width:100%;margin-top:12px;padding:16px;font-size:18px">📥 작업장 받음</button>' : ''}
         <button class="pri" id="qD" style="width:100%;margin-top:12px;padding:16px;font-size:18px">✅ 출고완료${phN()?` (사진 ${phN()}장)`:' (사진 없음)'}</button>
         <button id="qP" style="width:100%;margin-top:8px;padding:16px;font-size:18px">📷 사진 ${phN()?'더 ':''}첨부</button>
@@ -878,7 +901,7 @@ async function openOrder(d, w, no, fromQR=false){
 async function openGroup(g){
   PQ.view = null; $('#ttl').textContent = `${g}`;
   $('#app').innerHTML = '<p class="mut">불러오는 중…</p>';
-  let list; try { list = await rpc('mobile_outbound', {p_date:S.date, p_shipper:S.shipper}); }
+  let list; try { list = obMerge(await rpc('mobile_outbound', {p_date:S.date, p_shipper:S.shipper})); }
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   const rs = (list.rows || []).filter(r => r.grp === g);
   const doneN = rs.filter(r => r.done).length, allDone = doneN === rs.length;
@@ -887,7 +910,7 @@ async function openGroup(g){
   $('#ttl').textContent = `${g} ${rs.length}건`;
   $('#app').innerHTML = `<button id="back">‹ 목록</button>
     <div class="card" style="margin-top:10px">${rs.map((r, i) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="row">
-      <div style="flex:1"><b>${esc(r.receiver)}</b><div class="mut">출고번호 ${esc(r.outbound_no)} · ${I(r.items_n)}품목 · ${I(r.locs_n)}칸 · ${n(r.qty)}개</div></div>
+      <div style="flex:1"><b>${esc(r.receiver)}</b><div class="mut">출고번호 ${esc(shownNo(r.outbound_no))} · ${I(r.items_n)}품목 · ${I(r.locs_n)}칸 · ${n(r.qty)}개</div></div>
       ${r.done?'<span class="pill ok">✅</span>':r.work?'<span class="pill w">🛠</span>':''}</div><table id="it${i}"><tr><td class="mut">불러오는 중…</td></tr></table></div>`).join('')}</div>
     ${outCheck() && doneRef ? `<div class="card row"><span style="flex:1;color:var(--ok);font-weight:600" class="sm">✅ 출고완료${allDone?` (${rs.length}건)`:` (${doneN}/${rs.length}건)`} · ${esc(doneRef.by)} · ${esc(doneRef.at)}${I(doneRef.photos)?` · 사진 ${I(doneRef.photos)}장`:''}${mailTxt(doneRef.mail)?` · ${mailTxt(doneRef.mail)}`:''}</span><button class="lnk" id="ug">되돌리기</button></div>` : ''}
     ${outCheck() && worked.length ? `<div class="card row"><span style="flex:1;font-weight:600" class="sm c-brown">🛠 작업장 (${worked.length}건) · ${esc(worked[0].work.by)} · ${esc(worked[0].work.at)} (출고 아님)</span><button class="lnk" id="uw">되돌리기</button></div>` : ''}
@@ -1654,7 +1677,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1218142115';
+const WEB_VER = '1221205343';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
