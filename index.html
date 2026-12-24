@@ -417,7 +417,7 @@ const qrTeam = x => /(팀|본사)$|^기타 ?출고/.test(x.mall || '');
 // ★1224 WMS 수령자가 센터·담당자 이름이라 QR 이름과 안 맞는 건 → 거래처(mall)로 찾는다. 이름이 다르니 바로 열지 않고 항상 고르게
 const QR_MALL = [[/b ?마트|비마트/i, /우아한형제들/], [/무신사/, /무신사/], [/stl.*라쿠텐/i, /3PL ?라쿠텐/i], [/stl.*큐텐/i, /3PL ?큐텐/i], [/stl/i, /일본-3PL/i],
   [/롯데.*면세/, /롯데.*면세/], [/큐앤드비|오프뷰티/, /큐앤드비/], [/올영|올리브영/, /올리브영/], [/psp/i, /psp/i], [/쿠팡(?!.*(쉽먼트|쉬핑))|밀크런/, /쿠팡/]];
-const qrMall = (r, rows) => { const m = QR_MALL.find(([a]) => a.test(String(r || ''))); const a = m ? rows.filter(x => m[1].test(x.mall || '')) : []; if(m || a.length) return a;
+const qrMall = (r, rows) => { const m = QR_MALL.find(([a]) => a.test(String(r || ''))); const a = m ? rows.filter(x => m[1].test(x.mall || '') && x.grp !== '쿠팡쉽먼트') : []; if(m || a.length) return a;
   const w = (String(r || '').match(/^[가-힣A-Za-z]{2,}/) || [''])[0].toLowerCase();   // '더블도어 12/30(5' · '실리콘투 PO00093' = 첫 낱말
   return w.length < 2 || /^(거래명세서|명세서|작업지|피킹지|오전|오후|추가|통합|쿠팡|기타출고)/.test(w) ? [] : rows.filter(x => [x.receiver, x.rcv, x.mall].some(v => String(v || '').toLowerCase().includes(w))); };
 function qrPick(r, hit, note){
@@ -438,7 +438,7 @@ async function openFromQR(d, r){
   catch(e){ $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   const k = qrNorm(r), rows = j.rows || [];
   // 1130 사용자 "기타출고 택배 qr 로 찍었더니 못찾았다는데" — 묶음 서류(택배·쿠팡 쉽먼트·편의점)는 받는 사람 이름이 없으니 묶음으로 연다
-  const grpOf = /택배/.test(r) ? '택배' : /쿠팡/.test(r) && /쉽먼트|쉬핑|밀크런/.test(r) ? '쿠팡쉽먼트' : /편의점/.test(r) ? '편의점' : '';
+  const grpOf = /택배/.test(r) ? '택배' : /쉽먼트|쉬핑/.test(r) ? '쿠팡쉽먼트' : /편의점/.test(r) ? '편의점' : '';
   if(grpOf === '택배'){   // ★1224 사용자 "기타출고 택배건은 qr 찍어도 이한용 택배로 가는데" — 받는 사람 이름 먼저 · 못 찾으면 다른 사람 건을 열지 않는다
     const tb = rows.filter(x => x.grp === '택배'), p = qrPerson(r).toLowerCase(), etc = /기타출고/.test(r);
     if(!p){ if(tb.length) return openGroup('택배'); }                      // 이름 없는 통합 피킹지 = 예전처럼 묶음
@@ -455,6 +455,21 @@ async function openFromQR(d, r){
       return qrPick(r, rest, rest.length ? '— 같은 이름은 없습니다. 이날 택배 중 맞는 건을 고르세요' : '— 못 찾음. 이 날짜 출고에 같은 이름이 없습니다');
     }
   } else if(grpOf && rows.some(x => x.grp === grpOf)) return openGroup(grpOf);
+  if(grpOf === '쿠팡쉽먼트'){   // ★1224 쉽먼트 피킹지 날짜(입고일)가 WMS 출고일보다 하루 이틀 늦다(12/29 종이 = 12/28 오더) — 앞 날짜 4일까지 가까운 날부터 찾아 보여 주고 고르게
+    const at = x => Date.parse(x + 'T00:00:00Z'), d0 = S.date;
+    const near = (j.dates || []).map(x => x.out_date).filter(x => x < d0 && at(d0) - at(x) <= 4 * 864e5).sort().reverse();
+    for(const x of near){
+      let g; try { g = obMerge(await rpc('mobile_outbound', {p_date: x, p_shipper: S.shipper})); } catch(e){ break; }
+      const sp = (g.rows || []).filter(y => y.grp === grpOf); if(!sp.length) continue;
+      const dn = sp.filter(y => y.done).length;
+      $('#ttl').textContent = `QR · ${r}`;
+      $('#app').innerHTML = `<p class="mut">${esc(d0.slice(5))} 출고에는 쿠팡 쉽먼트가 없고, ${esc(x.slice(5))} 출고에 있습니다. 센터와 수량을 보고 맞으면 누르세요</p>
+        <div class="card" id="sp"><div class="big">${esc(x.slice(5))} 쿠팡쉽먼트 ${sp.length}건</div><div class="mut">${n(sp.reduce((a, y) => a + I(y.qty), 0))}개 · ${dn === sp.length ? '✅ 완료' : dn ? `일부 완료 ${dn}/${sp.length}` : '⬜ 미완료'}</div>
+        <div class="mut sm">${sp.map(y => `${esc(y.receiver)} ${n(y.qty)}개`).join(' · ')}</div></div><button id="all" style="margin-top:8px">전체 목록</button>`;
+      $('#sp').onclick = () => { S.date = x; openGroup(grpOf); }; $('#all').onclick = () => go('out');
+      return;
+    }
+  }
   if(/기타출고/.test(r) && /퀵/.test(r)) {   // 기타출고 퀵 = 받는 사람별 낱건 → 아직 안 끝난 낱건 중에서 고름
     const qk = rows.filter(x => !x.grp && !x.done && !x.work && String(x.state) === '50' && /팀|마녀공장|본사/.test(x.mall || '') && !/주식회사|\(주\)|㈜/.test(x.mall || ''));   // 기타출고 퀵은 송장 뽑으며 미리 50
     if(qk.length === 1) return openOrder(S.date, qk[0].wms_date, qk[0].outbound_no, true);
@@ -946,7 +961,7 @@ async function openGroup(g){
   const doneN = rs.filter(r => r.done).length, allDone = doneN === rs.length;
   const todo = rs.filter(r => !r.done), bare = rs.filter(r => !r.done && !r.work), worked = rs.filter(r => !r.done && r.work);
   const doneRef = (rs.find(r => r.done && I(r.done.photos) > 0) || rs.find(r => r.done) || {}).done;
-  $('#ttl').textContent = `${g} ${rs.length}건`;
+  $('#ttl').textContent = `${g} ${rs.length}건 · ${S.date.slice(5)}`;
   $('#app').innerHTML = `<button id="back">‹ 목록</button>
     <div class="card" style="margin-top:10px">${rs.map((r, i) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="row">
       <div style="flex:1"><b>${esc(r.receiver)}</b><div class="mut">출고번호 ${esc(shownNo(r.outbound_no))} · ${I(r.items_n)}품목 · ${I(r.locs_n)}칸 · ${n(r.qty)}개</div></div>
@@ -1716,7 +1731,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1224165247';
+const WEB_VER = '1224172620';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
