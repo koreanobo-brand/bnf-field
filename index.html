@@ -410,6 +410,19 @@ function obMerge(j){
   return j;
 }
 const qrNorm = x => String(x || '').replace(/\(.*?\)/g, '').replace(/[\s_\-]/g, '').replace(/\d{4}$/, '').toLowerCase();
+// ★1224 QR 글에서 받는 사람 이름만 — '기타출고 택배 이수진' → '이수진' · 통합 피킹지('기타출고 택배 C004')는 ''. 서버 _ob_qr_parcel 과 같은 규칙
+const qrPerson = r => { const p = String(r || '').replace(/기타출고|택배|\(.*?\)/g, '').replace(/[\s_()\-]/g, '');
+  return /^(추가|통합|통|피킹지|피킹|피|오전|오후|C|\d+|건|명|분|차)*$/i.test(p) ? '' : p; };
+const qrTeam = x => /(팀|본사)$|^기타 ?출고/.test(x.mall || '');
+function qrPick(r, hit, note){
+  $('#ttl').textContent = `QR · ${r}`;
+  $('#app').innerHTML = `<p class="mut">${esc(S.date.slice(5))} '${esc(r)}' ${note}</p>` + hit.map(x =>
+    `<div class="card" data-no="${esc(x.outbound_no)}" data-w="${esc(x.wms_date)}"><div class="big">${esc(x.receiver)}${x.mall?` <span class="mall">${esc(mallShort(x.mall))}</span>`:''}</div>
+     <div class="mut">${esc(shownNo(x.outbound_no))} · ${n(x.qty)}개${x.done?' · ✅ 완료':x.work?' · 🛠 작업장':' · ⬜ 미완료'}</div></div>`).join('')
+    + '<button id="all" style="margin-top:8px">전체 목록</button>';
+  $('#app').querySelectorAll('[data-no]').forEach(c => c.onclick = () => openOrder(S.date, c.dataset.w, c.dataset.no, true));
+  $('#all').onclick = () => go('out');
+}
 async function openFromQR(d, r){
   history.replaceState(null, '', location.pathname);
   const day = qrDate(d); if(day) S.date = day;
@@ -420,7 +433,20 @@ async function openFromQR(d, r){
   const k = qrNorm(r), rows = j.rows || [];
   // 1130 사용자 "기타출고 택배 qr 로 찍었더니 못찾았다는데" — 묶음 서류(택배·쿠팡 쉽먼트·편의점)는 받는 사람 이름이 없으니 묶음으로 연다
   const grpOf = /택배/.test(r) ? '택배' : /쿠팡/.test(r) && /쉽먼트|쉬핑|밀크런/.test(r) ? '쿠팡쉽먼트' : /편의점/.test(r) ? '편의점' : '';
-  if(grpOf && rows.some(x => x.grp === grpOf)) return openGroup(grpOf);
+  if(grpOf === '택배'){   // ★1224 사용자 "기타출고 택배건은 qr 찍어도 이한용 택배로 가는데" — 받는 사람 이름 먼저 · 못 찾으면 다른 사람 건을 열지 않는다
+    const tb = rows.filter(x => x.grp === '택배'), p = qrPerson(r).toLowerCase(), etc = /기타출고/.test(r);
+    if(!p){ if(tb.length) return openGroup('택배'); }                      // 이름 없는 통합 피킹지 = 예전처럼 묶음
+    else if(etc || tb.length){
+      const nm = x => [x.receiver, x.rcv].map(v => String(v || '').replace(/\(.*?\)/g, '').replace(/[\s_\-]/g, '').toLowerCase()).filter(v => v.length > 1);
+      const hit = p.length < 2 ? [] : tb.filter(x => nm(x).some(a => p.includes(a) || a.startsWith(p)));
+      if(hit.length === 1) return openOrder(S.date, hit[0].wms_date, hit[0].outbound_no, true);
+      if(hit.length) return qrPick(r, hit, `${hit.length}건 — 누를 건을 고르세요`);
+      const oth = p.length < 2 ? [] : rows.filter(x => x.grp !== '택배' && nm(x).some(a => p.includes(a) || a.startsWith(p)));
+      if(oth.length) return qrPick(r, oth, '— 택배로는 없고 같은 이름이 있습니다. 맞는지 보고 고르세요');
+      const rest = etc ? [] : tb.filter(x => !qrTeam(x));                 // 가게 이름 QR(미미라인 명동점 택배) = 받는 사람 이름이 달라 고르게
+      return qrPick(r, rest, rest.length ? '— 같은 이름은 없습니다. 이날 택배 중 맞는 건을 고르세요' : '— 못 찾음. 이 날짜 출고에 같은 이름이 없습니다');
+    }
+  } else if(grpOf && rows.some(x => x.grp === grpOf)) return openGroup(grpOf);
   if(/기타출고/.test(r) && /퀵/.test(r)) {   // 기타출고 퀵 = 받는 사람별 낱건 → 아직 안 끝난 낱건 중에서 고름
     const qk = rows.filter(x => !x.grp && !x.done && !x.work && String(x.state) === '50' && /팀|마녀공장|본사/.test(x.mall || '') && !/주식회사|\(주\)|㈜/.test(x.mall || ''));   // 기타출고 퀵은 송장 뽑으며 미리 50
     if(qk.length === 1) return openOrder(S.date, qk[0].wms_date, qk[0].outbound_no, true);
@@ -1677,7 +1703,7 @@ function viewSet(){
 }
 
 // 1130 폰이 옛 판을 들고 있어 QR 고친 게 안 먹던 일 — 열 때 새 판이면 받아 다시 연다(한 번만)
-const WEB_VER = '1221205343';
+const WEB_VER = '1224152208';
 (async () => { try {
   const t = await (await fetch(location.href, {cache:'reload'})).text();
   const m = t.match(/const WEB_VER = '(\d+)'/);
